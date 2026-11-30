@@ -1,6 +1,10 @@
+using Microsoft.AspNetCore.SignalR;
 using System.Reflection.Metadata.Ecma335;
 
 var builder = WebApplication.CreateBuilder(args);
+//Them SignalR
+builder.Services.AddSignalR();
+
 var app = builder.Build();
 
 var tickets = new List<TicketDto>
@@ -9,13 +13,19 @@ var tickets = new List<TicketDto>
     new(2, "user2", "Cần hướng dẫn thanh toán", "Medium", "support_team_A", TicketStatus.Assigned)
 };
 
+var ticketsLock = new object();
+
 app.MapGet("/", () => new
 {
     Service = "Support API",
     Status = "Running"
 });
 
-app.MapGet("api/tickets", () => Results.Ok(tickets));
+
+app.MapGet("api/tickets", () =>
+{
+    lock (ticketsLock) { return tickets; }
+});
 
 app.MapGet("api/tickets/{id:int}", (int id) =>
 {
@@ -28,44 +38,115 @@ app.MapGet("api/tickets/{id:int}", (int id) =>
 
 app.MapGet("api/users/{userId}/tickets", (String userId) =>
 {
-    var userTickets = tickets.Where(t => t.SenderId == userId).ToList();
-    return userTickets is not null
-        ? Results.Ok(userTickets)
-        : Results.NotFound(new ApiError("USER_NOT_FOUND", "Không tìm thấy người dùng"));
+    lock (ticketsLock)
+    {
+        var userTickets = tickets.Where(t => t.SenderId == userId).ToList();
+        return userTickets is not null
+            ? Results.Ok(userTickets)
+            : Results.NotFound(new ApiError("USER_NOT_FOUND", "Không tìm thấy người dùng"));
+    }
 });
 
-app.MapPost("/api/tickets", (CreateTicketRequest req) =>
+app.MapPost("/api/tickets", (CreateTicketRequest req, IHubContext<TicketHub> hubContext) =>
 {
     if (string.IsNullOrWhiteSpace(req.Content) || string.IsNullOrWhiteSpace(req.SenderId))
         return Results.BadRequest(new ApiError("INVALID_TICKET", "Nội dung và người dùng không được để trống "));
 
-    var newId = tickets.Any() ? tickets.Max(t => t.Id) + 1 : 1;
-    var newTicket = new TicketDto(newId, req.SenderId, req.Content, req.Priority, null, TicketStatus.New);
-    tickets.Add(newTicket);
+    TicketDto newTicket;
 
-    return Results.Created($"api/tickets/{newId}", newTicket);
-});
-
-app.MapPatch("/api/tickets/{id:int}/status", (int id, UpdateTicketStatusRequest req) =>
-{
-    var ticketIndex = tickets.FindIndex(t => t.Id == id);
-    if (ticketIndex == -1)
+    lock (ticketsLock)
     {
-        return Results.NotFound(new ApiError("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ"));
+        var newId = tickets.Any() ? tickets.Max(t => t.Id) + 1 : 1;
+        newTicket = new TicketDto(newId, req.SenderId, req.Content, req.Priority, null, TicketStatus.New);
+        tickets.Add(newTicket);
     }
 
-    var exitingTicket = tickets[ticketIndex];
-    var updateTicket = exitingTicket with { Status = req.Status };
-    tickets[ticketIndex] = updateTicket;
+    _ = SimulateAssignmentAsync(newTicket.Id, newTicket.Priority, tickets, ticketsLock, hubContext);
 
-    return Results.Ok(updateTicket);
+    return Results.Created($"api/tickets/{newTicket}", newTicket);
 });
 
+app.MapPatch("/api/tickets/{id:int}/status", async (int id, UpdateTicketStatusRequest req, IHubContext<TicketHub> hubContext) =>
+{
+    var updated = await UpdateTicketStateAsync(id,req.Status,null,tickets,ticketsLock, hubContext);
+    return updated is not null ? Results.Ok(updated) : Results.NotFound(new ApiError("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ."));
+});
+
+app.MapHub<TicketHub>("/hub/tickets");
+
 app.Run();
+
+static async Task SimulateAssignmentAsync(int ticketId,string priority,List<TicketDto> tickets, object ticketsLock,IHubContext<TicketHub> hubContext)
+{
+    await Task.Delay(1500);
+    var team = priority.Equals("High", StringComparison.OrdinalIgnoreCase) ? "support_team_VIP" : "support_team_General";
+    await UpdateTicketStateAsync(ticketId,TicketStatus.Assigned,team,tickets,ticketsLock,hubContext);
+    await Task.Delay(2000);
+    await UpdateTicketStateAsync(ticketId, TicketStatus.InProgress, null, tickets, ticketsLock, hubContext);
+}
+
+static async Task<TicketDto?> UpdateTicketStateAsync(int ticketId,TicketStatus newStatus, string? newAssignee, List<TicketDto> tickets, object ticketsLock,IHubContext<TicketHub> hubContext)
+{
+    TicketDto? updatedTicket = null;
+    lock (ticketsLock)
+    {
+        var index = tickets.FindIndex(t=>t.Id==ticketId);
+        if(index>=0)
+        {
+            var current = tickets[index];
+            updatedTicket = current with
+            {
+                Status = newStatus,
+                Assignee = newAssignee ?? current.Assignee
+            };
+            tickets[index] = updatedTicket;
+        }
+    }
+
+    if (updatedTicket is null)
+        return null;
+
+    var notification = new TicketStatusMessage(
+        updatedTicket.Id,
+        updatedTicket.Status,
+        updatedTicket.Assignee,
+        DateTimeOffset.UtcNow);
+
+    await hubContext.Clients
+        .Group(TicketGroups.ForTicket(ticketId))
+        .SendAsync("TicketStatusChanges", notification);
+    return updatedTicket;
+}
+
+sealed class TicketHub : Hub
+{
+    public Task WatchTicket(int ticketId)
+    {
+        return Groups.AddToGroupAsync(Context.ConnectionId, TicketGroups.ForTicket(ticketId));
+    }
+
+    public override Task OnConnectedAsync()
+    {
+        Console.WriteLine($"[SignalR] Client kết nối: {Context.ConnectionId[..8]}");
+        return base.OnConnectedAsync();
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        Console.WriteLine($"[SignalR] Client ngắt kết nối: {Context.ConnectionId[..8]}");
+        return base.OnDisconnectedAsync(exception);
+    }
+}
+
+static class TicketGroups
+{
+    public static string ForTicket(int ticketId) => $"ticker:{ticketId}";
+}
 
 public enum TicketStatus { New, Assigned, InProgress, Resolved }
 
 public record TicketDto(int Id, string SenderId, string Content, string Priority, string? Assignee, TicketStatus Status);
 public record CreateTicketRequest(string SenderId, string Content, string Priority);
 public record UpdateTicketStatusRequest(TicketStatus Status);
+public record TicketStatusMessage(int TicketId, TicketStatus Status, string? Assignee, DateTimeOffset UpdatedAt);
 public record ApiError(string Code, string Message);
