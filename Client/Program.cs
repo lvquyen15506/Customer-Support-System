@@ -1,65 +1,86 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.SignalR.Client;
 
-var apiBaseUrl = args.Length > 0 ? args[0] : "http:localhost:3000";
+var apiBaseUrl = args.Length > 0 ? args[0].TrimEnd('/') : "http://localhost:3000";
 
 using var http = new HttpClient
 {
     BaseAddress = new Uri(apiBaseUrl)
 };
 
-var tickets = await http.GetFromJsonAsync<List<TicketDto>>("api/tickets");
-Console.WriteLine("Danh sách phiếu: ");
-foreach(var t in tickets ?? [])
-{
-    Console.WriteLine($"[{t.Id}] Tu: {t.SenderId} | Nội dung: {t.Content} | Ưu tiên: {t.Priority} | Trạng thái: {t.Status}");
-}
+// 1. Khởi tạo kết nối SignalR có tự động kết nối lại
+await using var connection = new HubConnectionBuilder()
+    .WithUrl($"{apiBaseUrl}/hub/tickets")
+    .WithAutomaticReconnect()
+    .Build();
 
+var inProgressDone = new TaskCompletionSource();
+var resolvedDone = new TaskCompletionSource();
+
+// 2. Đăng ký handler nhận thông báo từ Server (tên phải khớp chính xác "TicketStatusChanged")
+connection.On<TicketStatusMessage>("TicketStatusChanges", msg =>
+{
+    Console.WriteLine($"[SignalR] Ticket #{msg.TicketId} -> {msg.Status} | người xử lý: {msg.Assignee ?? "Chưa gán"} ({msg.UpdatedAt.ToLocalTime():HH:mm:ss})");
+    if (msg.Status == TicketStatus.InProgress)
+        inProgressDone.TrySetResult();
+
+    if (msg.Status == TicketStatus.Resolved)
+        resolvedDone.TrySetResult();
+});
+
+// Đăng ký sự kiện vòng đời kết nối
+connection.Reconnecting += _ =>
+{
+    Console.WriteLine("[Lifecycle] Mất kết nối, đang thử kết nối lại...");
+    return Task.CompletedTask;
+};
+
+connection.Closed += _ =>
+{
+    Console.WriteLine("[Lifecycle] Kết nối SignalR đã đóng.");
+    return Task.CompletedTask;
+};
+
+// 3. Mở kết nối SignalR trước khi tạo tài nguyên
+await connection.StartAsync();
+Console.WriteLine($"Đã kết nối SignalR tới {apiBaseUrl}/hub/tickets\n");
+
+// 4. Gọi REST POST để tạo yêu cầu hỗ trợ mới
 var createRequest = new CreateTicketRequest(
-    "lvquyen15506",
-    "Loi Khong the thanh toan",
-    "Hight");
-var createRespone = await http.PostAsJsonAsync("/api/tickets", createRequest);
+    "khachhang_01",
+    "Lỗi không thể thanh toán qua VNPay",
+    "High");
 
-if (createRespone.StatusCode == HttpStatusCode.Created)
+var createResponse = await http.PostAsJsonAsync("/api/tickets", createRequest);
+if (createResponse.StatusCode != HttpStatusCode.Created)
 {
-    var created = await createRespone.Content.ReadFromJsonAsync<TicketDto>();
-    Console.WriteLine($"\nĐã tạo yêu cầu mới: [{created?.Id}] {created?.Content}");
-} else
-{
-    var error = await createRespone.Content.ReadFromJsonAsync<ApiError>();
-    Console.WriteLine($"\nLoi: {error?.Code} - {error?.Message}");
+    var error = await createResponse.Content.ReadAsStringAsync();
+    Console.WriteLine($"Tạo ticket thất bại ({(int)createResponse.StatusCode}): {error}");
     return;
 }
 
-var detail = await http.GetFromJsonAsync<TicketDto>("api/tickets/1");
-Console.WriteLine($"\nChi tiết phiếu yêu cầu 1: do {detail?.SenderId} gửi với nội dung: {detail?.Content}");
+var createdTicket = await createResponse.Content.ReadFromJsonAsync<TicketDto>();
+if (createdTicket is null) return;
 
-//cập nhật status
-Console.WriteLine("\nCập nhật trạng thái Ticket 1 sang InProgress:");
-var updateRequest = new UpdateTicketStatusRequest(TicketStatus.InProgress);
+Console.WriteLine($"[REST] Đã tạo Ticket #{createdTicket.Id} | Trạng thái ban đầu: {createdTicket.Status}");
 
-var patchRespone = await http.PatchAsJsonAsync("api/tickets/1/status", updateRequest);
+// 5. Gọi phương thức Hub để tham gia nhóm ticket:{id}
+await connection.InvokeAsync("WatchTicket", createdTicket.Id);
+Console.WriteLine($"Đang theo dõi Ticket #{createdTicket.Id}, chờ Worker xử lý...\n");
 
-if (patchRespone.IsSuccessStatusCode)
-{
-    var updateTicket = await patchRespone.Content.ReadFromJsonAsync<TicketDto>();
-    Console.WriteLine($"Cập nhật thành công! Nội dung: {updateTicket?.Content}");
-    Console.WriteLine($"Trạng thái mới hiện tại là: {updateTicket?.Status}");
-}
-else
-{
-    var patchError =await patchRespone.Content.ReadFromJsonAsync<ApiError>();
-    Console.WriteLine($"Lỗi cập nhật (HTTP {patchRespone.StatusCode}: {patchError}");
-}
+// Chờ tối đa 10s để nhận 2 sự kiện tự động từ Server (Assigned -> InProgress)
+await Task.WhenAny(inProgressDone.Task, Task.Delay(TimeSpan.FromSeconds(10)));
 
-//cố tình post sai
+// 6. Thử gọi REST PATCH để đánh dấu Resolved và xem SignalR báo ngay lập tức
+Console.WriteLine("\n[REST] Gửi PATCH chuyển trạng thái sang Resolved...");
+await http.PatchAsJsonAsync($"/api/tickets/{createdTicket.Id}/status", new UpdateTicketStatusRequest(TicketStatus.Resolved));
 
-var invalidRespone = await http.PostAsJsonAsync("api/tickets", new CreateTicketRequest("", "", "Low"));
-Console.WriteLine($"\nThu gui du lieu sai: {(int)invalidRespone.StatusCode} {invalidRespone.StatusCode}");
+await Task.WhenAny(resolvedDone.Task, Task.Delay(TimeSpan.FromSeconds(5)));
 
-var invalidError = await invalidRespone.Content.ReadFromJsonAsync<ApiError>();
-Console.WriteLine($"{invalidError?.Code}: {invalidError?.Message}");
+// 7. Gọi REST GET đọc lại trạng thái cuối (REST luôn là nguồn sự thật)
+var latestTicket = await http.GetFromJsonAsync<TicketDto>($"/api/tickets/{createdTicket.Id}");
+Console.WriteLine($"\n[REST] Xác nhận trạng thái cuối: #{latestTicket?.Id} - {latestTicket?.Status} (Xử lý bởi: {latestTicket?.Assignee})");
 
 
 public enum TicketStatus { New, Assigned, InProgress, Resolved }
@@ -68,3 +89,4 @@ public record TicketDto(int Id, string SenderId, string Content, string Priority
 public record CreateTicketRequest(string SenderId, string Content, string Priority);
 public record UpdateTicketStatusRequest(TicketStatus Status);
 public record ApiError(string Code, string Message);
+public record TicketStatusMessage(int TicketId, TicketStatus Status, string? Assignee, DateTimeOffset UpdatedAt);

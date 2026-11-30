@@ -63,7 +63,7 @@ app.MapPost("/api/tickets", (CreateTicketRequest req, IHubContext<TicketHub> hub
 
     _ = SimulateAssignmentAsync(newTicket.Id, newTicket.Priority, tickets, ticketsLock, hubContext);
 
-    return Results.Created($"api/tickets/{newTicket}", newTicket);
+    return Results.Created($"api/tickets/{newTicket.Id}", newTicket);
 });
 
 app.MapPatch("/api/tickets/{id:int}/status", async (int id, UpdateTicketStatusRequest req, IHubContext<TicketHub> hubContext) =>
