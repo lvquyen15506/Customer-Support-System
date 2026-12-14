@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+option csharp_namespace = "Support.Grpc";
+
+package support.assignment;
+
+service AssignmentService {
+  rpc AssignTicket (AssignTicketRequest) returns (AssignTicketReply);
+}
+
+message AssignTicketRequest {
+  int32 ticket_id = 1;
+  string sender_id = 2;
+  string content = 3;
+  string priority = 4;
+}
+
+message AssignTicketReply {
+  int32 ticket_id = 1;
+  string assignee = 2;
+  string note = 3;
+  string processor = 4;
+}
