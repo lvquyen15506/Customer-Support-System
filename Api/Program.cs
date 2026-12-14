@@ -1,9 +1,16 @@
+using Grpc.Core;
+using Grpc.Net.Client;
 using Microsoft.AspNetCore.SignalR;
 using System.Reflection.Metadata.Ecma335;
 
 var builder = WebApplication.CreateBuilder(args);
 //Them SignalR
 builder.Services.AddSignalR();
+
+// Đăng ký GrpcChannel và AssignmentServiceClient dạng Singleton
+builder.Services.AddSingleton(_ => GrpcChannel.ForAddress("http://localhost:5101"));
+builder.Services.AddSingleton(sp =>
+    new Support.Grpc.AssignmentService.AssignmentServiceClient(sp.GetRequiredService<GrpcChannel>()));
 
 var app = builder.Build();
 
@@ -47,7 +54,11 @@ app.MapGet("api/users/{userId}/tickets", (String userId) =>
     }
 });
 
-app.MapPost("/api/tickets", (CreateTicketRequest req, IHubContext<TicketHub> hubContext) =>
+app.MapPost("/api/tickets", (
+    CreateTicketRequest req,
+    IHubContext<TicketHub> hubContext,
+    Support.Grpc.AssignmentService.AssignmentServiceClient assignmentClient,
+    IHostApplicationLifetime lifetime) =>
 {
     if (string.IsNullOrWhiteSpace(req.Content) || string.IsNullOrWhiteSpace(req.SenderId))
         return Results.BadRequest(new ApiError("INVALID_TICKET", "Nội dung và người dùng không được để trống "));
@@ -61,7 +72,13 @@ app.MapPost("/api/tickets", (CreateTicketRequest req, IHubContext<TicketHub> hub
         tickets.Add(newTicket);
     }
 
-    _ = SimulateAssignmentAsync(newTicket.Id, newTicket.Priority, tickets, ticketsLock, hubContext);
+    _ = SimulateAssignmentAsync(
+        newTicket,
+        tickets,
+        ticketsLock,
+        hubContext,
+        assignmentClient,
+        lifetime.ApplicationStopping);
 
     return Results.Created($"api/tickets/{newTicket.Id}", newTicket);
 });
@@ -76,13 +93,42 @@ app.MapHub<TicketHub>("/hub/tickets");
 
 app.Run();
 
-static async Task SimulateAssignmentAsync(int ticketId,string priority,List<TicketDto> tickets, object ticketsLock,IHubContext<TicketHub> hubContext)
+static async Task SimulateAssignmentAsync(
+    TicketDto ticket,
+    List<TicketDto> tickets,
+    object ticketsLock,
+    IHubContext<TicketHub> hubContext,
+    Support.Grpc.AssignmentService.AssignmentServiceClient assignmentClient,
+    CancellationToken cancellationToken)
 {
-    await Task.Delay(1500);
-    var team = priority.Equals("High", StringComparison.OrdinalIgnoreCase) ? "support_team_VIP" : "support_team_General";
-    await UpdateTicketStateAsync(ticketId,TicketStatus.Assigned,team,tickets,ticketsLock,hubContext);
-    await Task.Delay(2000);
-    await UpdateTicketStateAsync(ticketId, TicketStatus.InProgress, null, tickets, ticketsLock, hubContext);
+    await Task.Delay(1500, cancellationToken);
+
+    string assignee;
+    try
+    {
+        var reply = await assignmentClient.AssignTicketAsync(
+            new Support.Grpc.AssignTicketRequest
+            {
+                TicketId = ticket.Id,
+                SenderId = ticket.SenderId ?? string.Empty,
+                Content = ticket.Content ?? string.Empty,
+                Priority = ticket.Priority ?? string.Empty
+            },
+            deadline: DateTime.UtcNow.AddSeconds(5),
+            cancellationToken: cancellationToken);
+
+        assignee = reply.Assignee;
+        Console.WriteLine($"[gRPC] Ticket #{reply.TicketId} -> {reply.Assignee} ({reply.Processor}): {reply.Note}");
+    }
+    catch (RpcException ex)
+    {
+        Console.WriteLine($"[gRPC Error] Ticket #{ticket.Id} | StatusCode={ex.StatusCode} | Detail={ex.Status.Detail}");
+        return;
+    }
+
+    await UpdateTicketStateAsync(ticket.Id, TicketStatus.Assigned, assignee, tickets, ticketsLock, hubContext);
+    await Task.Delay(2000, cancellationToken);
+    await UpdateTicketStateAsync(ticket.Id, TicketStatus.InProgress, null, tickets, ticketsLock, hubContext);
 }
 
 static async Task<TicketDto?> UpdateTicketStateAsync(int ticketId,TicketStatus newStatus, string? newAssignee, List<TicketDto> tickets, object ticketsLock,IHubContext<TicketHub> hubContext)
