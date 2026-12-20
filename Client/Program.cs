@@ -1,5 +1,6 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
 
 var apiBaseUrl = args.Length > 0 ? args[0].TrimEnd('/') : "http://localhost:3000";
@@ -82,6 +83,65 @@ await Task.WhenAny(resolvedDone.Task, Task.Delay(TimeSpan.FromSeconds(5)));
 var latestTicket = await http.GetFromJsonAsync<TicketDto>($"/api/tickets/{createdTicket.Id}");
 Console.WriteLine($"\n[REST] Xác nhận trạng thái cuối: #{latestTicket?.Id} - {latestTicket?.Status} (Xử lý bởi: {latestTicket?.Assignee})");
 
+// 8. Gọi GraphQL POST /graphql với các tập trường khác nhau (Chương 4)
+var compactQuery = """
+query {
+  tickets {
+    id
+    content
+    priority
+  }
+}
+""";
+
+var dashboardQuery = """
+query {
+  tickets {
+    id
+    senderId
+    content
+    priority
+    assignee
+    status
+  }
+}
+""";
+
+var invalidQuery = """
+query {
+  tickets {
+    id
+    unknownField
+  }
+}
+""";
+
+await SendGraphqlQueryAsync(http, "[GraphQL] Truy van rut gon (id, content, priority)", compactQuery);
+await SendGraphqlQueryAsync(http, "[GraphQL] Truy van day du cho dashboard", dashboardQuery);
+await SendGraphqlQueryAsync(http, "[GraphQL] Truy van loi - yeu cau truong khong ho tro", invalidQuery);
+
+static async Task SendGraphqlQueryAsync(HttpClient http, string title, string query)
+{
+    Console.WriteLine();
+    Console.WriteLine(title);
+    Console.WriteLine(new string('-', title.Length));
+    Console.WriteLine(query);
+
+    var response = await http.PostAsJsonAsync("/graphql", new GraphqlRequest(query));
+    var body = await response.Content.ReadFromJsonAsync<GraphqlResponse>();
+
+    if (!response.IsSuccessStatusCode)
+    {
+        Console.WriteLine($"Loi {(int)response.StatusCode}: {string.Join(", ", body?.Errors ?? [])}");
+        return;
+    }
+
+    var formattedJson = JsonSerializer.Serialize(
+        body?.Data,
+        new JsonSerializerOptions { WriteIndented = true });
+    Console.WriteLine(formattedJson);
+}
+
 
 public enum TicketStatus { New, Assigned, InProgress, Resolved }
 
@@ -90,3 +150,5 @@ public record CreateTicketRequest(string SenderId, string Content, string Priori
 public record UpdateTicketStatusRequest(TicketStatus Status);
 public record ApiError(string Code, string Message);
 public record TicketStatusMessage(int TicketId, TicketStatus Status, string? Assignee, DateTimeOffset UpdatedAt);
+public record GraphqlRequest(string Query);
+public record GraphqlResponse(JsonElement? Data, string[]? Errors);

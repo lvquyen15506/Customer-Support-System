@@ -21,6 +21,7 @@ var tickets = new List<TicketDto>
 };
 
 var ticketsLock = new object();
+var graphqlExecutor = new SimpleGraphqlExecutor(tickets, ticketsLock);
 
 app.MapGet("/", () => new
 {
@@ -36,10 +37,13 @@ app.MapGet("api/tickets", () =>
 
 app.MapGet("api/tickets/{id:int}", (int id) =>
 {
-    var ticket = tickets.FirstOrDefault(t => t.Id == id);
-    return ticket is not null
-        ? Results.Ok(ticket)
-        : Results.NotFound(new ApiError("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ"));
+    lock (ticketsLock)
+    {
+        var ticket = tickets.FirstOrDefault(t => t.Id == id);
+        return ticket is not null
+            ? Results.Ok(ticket)
+            : Results.NotFound(new ApiError("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ"));
+    }
 });
 
 
@@ -87,6 +91,15 @@ app.MapPatch("/api/tickets/{id:int}/status", async (int id, UpdateTicketStatusRe
 {
     var updated = await UpdateTicketStateAsync(id,req.Status,null,tickets,ticketsLock, hubContext);
     return updated is not null ? Results.Ok(updated) : Results.NotFound(new ApiError("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ."));
+});
+
+// Điểm cuối GraphQL (Chương 4) - cho phép client chọn trường dữ liệu cần lấy
+app.MapPost("/graphql", (GraphqlRequest request) =>
+{
+    var response = graphqlExecutor.Execute(request.Query);
+    return response.HasErrors
+        ? Results.BadRequest(response)
+        : Results.Ok(response);
 });
 
 app.MapHub<TicketHub>("/hub/tickets");
