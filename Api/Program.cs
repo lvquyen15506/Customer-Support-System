@@ -1,6 +1,12 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.AspNetCore.SignalR;
+using RabbitMQ.Client;
+using Support.Contracts;
 using System.Reflection.Metadata.Ecma335;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,6 +17,10 @@ builder.Services.AddSignalR();
 builder.Services.AddSingleton(_ => GrpcChannel.ForAddress("http://localhost:5101"));
 builder.Services.AddSingleton(sp =>
     new Support.Grpc.AssignmentService.AssignmentServiceClient(sp.GetRequiredService<GrpcChannel>()));
+
+// Đăng ký store và RabbitMqPublisher cho xử lý bất đồng bộ (Chương 6)
+builder.Services.AddSingleton<TicketProcessingStore>();
+builder.Services.AddSingleton<RabbitMqPublisher>();
 
 var app = builder.Build();
 
@@ -91,6 +101,45 @@ app.MapPatch("/api/tickets/{id:int}/status", async (int id, UpdateTicketStatusRe
 {
     var updated = await UpdateTicketStateAsync(id,req.Status,null,tickets,ticketsLock, hubContext);
     return updated is not null ? Results.Ok(updated) : Results.NotFound(new ApiError("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ."));
+});
+
+app.MapPost("/api/tickets/async", async (
+    SubmitAsyncTicketRequest request,
+    TicketProcessingStore store,
+    RabbitMqPublisher publisher,
+    CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Content) || string.IsNullOrWhiteSpace(request.SenderId))
+        return Results.BadRequest(new ApiError("INVALID_TICKET", "Nội dung và người dùng không được để trống "));
+
+    var ticketId = store.CreateProcessingTicket();
+
+    var job = new TicketJobMessage(
+        ticketId,
+        request.SenderId,
+        request.Content,
+        string.IsNullOrWhiteSpace(request.Priority) ? "Normal" : request.Priority,
+        DateTimeOffset.UtcNow);
+
+    await publisher.PublishAsync(job, cancellationToken);
+
+    return Results.Accepted(
+        $"/api/tickets/async/{ticketId}",
+        new TicketAcceptedResponse(
+            ticketId,
+            "Processing",
+            $"/api/tickets/async/{ticketId}"));
+});
+
+app.MapGet("/api/tickets/async/{ticketId:int}", (
+    int ticketId,
+    TicketProcessingStore store) =>
+{
+    var status = store.GetStatus(ticketId);
+
+    return status is null
+        ? Results.NotFound()
+        : Results.Ok(new TicketProcessingStatusResponse(ticketId, status));
 });
 
 // Điểm cuối GraphQL (Chương 4) - cho phép client chọn trường dữ liệu cần lấy
@@ -209,3 +258,61 @@ public record CreateTicketRequest(string SenderId, string Content, string Priori
 public record UpdateTicketStatusRequest(TicketStatus Status);
 public record TicketStatusMessage(int TicketId, TicketStatus Status, string? Assignee, DateTimeOffset UpdatedAt);
 public record ApiError(string Code, string Message);
+
+public sealed class TicketProcessingStore
+{
+    private int _nextTicketId = 1000;
+    private readonly ConcurrentDictionary<int, string> _statuses = new();
+
+    public int CreateProcessingTicket()
+    {
+        var ticketId = Interlocked.Increment(ref _nextTicketId);
+        _statuses[ticketId] = "Processing";
+        return ticketId;
+    }
+
+    public string? GetStatus(int ticketId) =>
+        _statuses.GetValueOrDefault(ticketId);
+}
+
+public sealed class RabbitMqPublisher(IConfiguration configuration)
+{
+    private readonly string _hostName =
+        configuration["RabbitMq:HostName"] ?? "localhost";
+
+    public async Task PublishAsync(
+        TicketJobMessage job,
+        CancellationToken cancellationToken)
+    {
+        var factory = new ConnectionFactory { HostName = _hostName };
+
+        await using var connection =
+            await factory.CreateConnectionAsync(cancellationToken);
+        await using var channel =
+            await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+
+        await channel.QueueDeclareAsync(
+            queue: MessagingNames.TicketProcessingQueue,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: cancellationToken);
+
+        var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(job));
+        var properties = new BasicProperties
+        {
+            ContentType = "application/json",
+            MessageId = job.TicketId.ToString(CultureInfo.InvariantCulture),
+            Persistent = true
+        };
+
+        await channel.BasicPublishAsync(
+            exchange: string.Empty,
+            routingKey: MessagingNames.TicketProcessingQueue,
+            mandatory: false,
+            basicProperties: properties,
+            body: body,
+            cancellationToken: cancellationToken);
+    }
+}
