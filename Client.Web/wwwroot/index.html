@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Support System — Bảng điều khiển kiểm thử (Bài 1 → Bài 6)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162032;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --mono: Consolas, "Cascadia Code", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0b1220;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .config-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .config-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .config-group label { color: var(--muted); font-weight: 600; }
+    .config-group input {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      width: 175px;
+      outline: none;
+    }
+    .health-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.up { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.down { background: var(--err); box-shadow: 0 0 8px var(--err); }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 22px 48px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #fff;
+      border-color: transparent;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      color: #f8fafc;
+    }
+    .card .desc {
+      margin: 0 0 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+      flex: 1;
+      min-width: 150px;
+    }
+    input[type="text"], input[type="number"], select, textarea {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    textarea {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      width: 100%;
+      min-height: 135px;
+      resize: vertical;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+    button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 8px 13px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:hover { filter: brightness(1.1); }
+    button.secondary { background: #334155; color: var(--text); }
+    button.warn { background: #d97706; }
+    button.danger { background: #dc2626; }
+    button.ok { background: #16a34a; }
+    button.sm { padding: 4px 9px; font-size: 11.5px; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    .badge.warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge.err { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .badge.info { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+
+    pre.console {
+      background: #090e1a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #cbd5e1;
+      overflow: auto;
+      max-height: 320px;
+      margin: 8px 0 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; }
+    .checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 8px 0 12px;
+      font-size: 13px;
+    }
+    .checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .e2e-step {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-2);
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .arch-card {
+      background: linear-gradient(180deg, #162238 0%, #111a2b 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .arch-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .arch-head h2 { margin: 0; font-size: 14.5px; color: #f8fafc; }
+    .arch-caption {
+      font-size: 12.5px;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .arch-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: #0a101d;
+      border: 1px solid #243249;
+      border-radius: 10px;
+      padding: 6px;
+    }
+    .arch-svg-wrap svg {
+      width: 100%;
+      min-width: 760px;
+      height: auto;
+      display: block;
+    }
+    .arch-node rect {
+      fill: #172338;
+      stroke: #334155;
+      stroke-width: 1.6;
+      transition: all 0.22s ease;
+    }
+    .arch-node { opacity: 0.45; transition: opacity 0.22s ease; }
+    .arch-node.active { opacity: 1; }
+    .arch-node.active rect {
+      stroke: #38bdf8;
+      stroke-width: 2.2;
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.25));
+    }
+    .arch-node.pulse rect {
+      stroke: #4ade80;
+      stroke-width: 2.8;
+      filter: drop-shadow(0 0 14px rgba(74, 222, 128, 0.45));
+    }
+    .arch-edge path, .arch-edge line {
+      fill: none;
+      stroke: #475569;
+      stroke-width: 2;
+      opacity: 0.28;
+      transition: all 0.22s ease;
+    }
+    .arch-edge text {
+      fill: #64748b;
+      font-size: 11px;
+      font-family: Consolas, monospace;
+      opacity: 0.45;
+      transition: all 0.22s ease;
+    }
+    .arch-edge.active path, .arch-edge.active line {
+      stroke: #38bdf8;
+      stroke-width: 2.6;
+      stroke-dasharray: 7 5;
+      opacity: 1;
+      animation: flowDash 1s linear infinite;
+    }
+    .arch-edge.active text { fill: #bae6fd; opacity: 1; font-weight: 700; }
+    .arch-edge.pulse path, .arch-edge.pulse line {
+      stroke: #4ade80;
+      stroke-width: 3.4;
+      opacity: 1;
+    }
+    .arch-edge.pulse text { fill: #86efac; opacity: 1; }
+    @keyframes flowDash {
+      to { stroke-dashoffset: -24; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Customer Support System — Test UI (Bài 1 → Bài 6)</h1>
+      <p>RESTful API • SignalR Realtime • GraphQL • gRPC • RabbitMQ Async Worker</p>
+    </div>
+
+    <div class="config-bar">
+      <div class="config-group">
+        <label for="apiUrl">API</label>
+        <input id="apiUrl" type="text" value="http://localhost:3000" />
+        <button class="secondary sm" onclick="setApiPort(3000)">3000</button>
+        <button class="secondary sm" onclick="setApiPort(5237)">5237</button>
+      </div>
+      <div class="config-group">
+        <label for="grpcUrl">gRPC</label>
+        <input id="grpcUrl" type="text" value="http://localhost:5101" />
+      </div>
+      <div class="health-pills">
+        <span class="pill"><span id="dotApi" class="dot"></span> Api</span>
+        <span class="pill"><span id="dotGrpc" class="dot"></span> gRPC :5101</span>
+        <span class="pill"><span id="dotRmq" class="dot"></span> RabbitMQ :5672</span>
+        <button class="secondary sm" onclick="refreshHealth()">Kiểm tra</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- SƠ ĐỒ KIẾN TRÚC CLIENT-SERVER & LUỒNG GỬI NHẬN GIỮA CÁC SERVICE -->
+    <section class="arch-card">
+      <div class="arch-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h2>Sơ đồ Client–Server &amp; Luồng gửi thông điệp giữa các Service</h2>
+          <span id="archCaption" class="arch-caption">Bài 1–2: Client gọi REST (HTTP GET / POST / PATCH) → Api → trả JSON</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="display:inline-flex;align-items:center;gap:4px;background:#0f172a;border:1px solid var(--border);border-radius:8px;padding:3px 6px;">
+            <span style="font-size:11.5px;color:var(--muted);margin-right:2px;">Tốc độ:</span>
+            <button class="speed-btn secondary sm" data-scale="3.2" onclick="setFlowSpeed(this)">0.25x</button>
+            <button class="speed-btn secondary sm" data-scale="2.0" onclick="setFlowSpeed(this)">0.5x</button>
+            <button class="speed-btn sm" data-scale="1.2" onclick="setFlowSpeed(this)">1x</button>
+            <button class="speed-btn secondary sm" data-scale="0.5" onclick="setFlowSpeed(this)">2x</button>
+          </div>
+          <button id="playFlowBtn" class="sm" onclick="playCurrentTabDemo()">▶ Chạy thử gói tin</button>
+          <button id="toggleArchBtn" class="secondary sm" onclick="toggleArch()">Thu gọn sơ đồ</button>
+        </div>
+      </div>
+      <div id="archBody" class="arch-svg-wrap">
+        <svg viewBox="0 0 1120 275" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrowDim" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,1 L7,4 L0,7 Z" fill="#475569" />
+            </marker>
+            <marker id="arrowActive" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,1 L7,4 L0,7 Z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrowBack" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto">
+              <path d="M8,1 L1,4 L8,7 Z" fill="#38bdf8" />
+            </marker>
+          </defs>
+
+          <!-- Edge: Client -> Api (REST / GraphQL) -->
+          <g id="edge-rest" class="arch-edge active">
+            <path id="path-rest" d="M 205 125 L 312 125" marker-end="url(#arrowActive)" />
+            <text id="lbl-rest" x="257" y="114" text-anchor="middle">HTTP JSON</text>
+          </g>
+
+          <!-- Edge: Client <-> Api (SignalR WebSocket) -->
+          <g id="edge-signalr" class="arch-edge">
+            <path id="path-signalr" d="M 312 162 L 205 162" marker-start="url(#arrowBack)" marker-end="url(#arrowActive)" />
+            <text x="257" y="182" text-anchor="middle">SignalR /hub</text>
+          </g>
+
+          <!-- Edge: Client.Web Backend -> gRPC Direct -->
+          <g id="edge-web-grpc" class="arch-edge">
+            <path id="path-web-grpc" d="M 115 98 Q 370 12 648 48" marker-end="url(#arrowActive)" />
+            <text x="380" y="24" text-anchor="middle">Direct gRPC Test (/helper/grpc-test → :5101)</text>
+          </g>
+
+          <!-- Edge: Api -> Assignment.GrpcService -->
+          <g id="edge-api-grpc" class="arch-edge">
+            <path id="path-api-grpc" d="M 510 122 L 580 122 L 580 62 L 648 62" marker-end="url(#arrowActive)" />
+            <text x="580" y="50" text-anchor="middle">gRPC HTTP/2 (AssignTicket)</text>
+          </g>
+
+          <!-- Edge: Api -> RabbitMQ -->
+          <g id="edge-api-rmq" class="arch-edge">
+            <path id="path-api-rmq" d="M 510 162 L 580 162 L 580 212 L 648 212" marker-end="url(#arrowActive)" />
+            <text x="576" y="236" text-anchor="middle">AMQP Publish (Persistent)</text>
+          </g>
+
+          <!-- Edge: RabbitMQ -> Assignment.Worker -->
+          <g id="edge-rmq-worker" class="arch-edge">
+            <path id="path-rmq-worker" d="M 860 212 L 925 212" marker-end="url(#arrowActive)" />
+            <text x="891" y="198" text-anchor="middle">Consume+ACK</text>
+          </g>
+
+          <!-- Node 1: Client -->
+          <g id="node-client" class="arch-node active">
+            <rect x="20" y="98" width="185" height="92" rx="10" />
+            <text x="112" y="125" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">Client.Web (UI)</text>
+            <text x="112" y="145" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-family="Consolas, monospace">Browser :5170</text>
+            <text x="112" y="166" text-anchor="middle" fill="#38bdf8" font-size="11">REST • SignalR • GraphQL</text>
+          </g>
+
+          <!-- Node 2: Api -->
+          <g id="node-api" class="arch-node active">
+            <rect x="312" y="98" width="198" height="92" rx="10" />
+            <text x="411" y="125" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">Support API (Api)</text>
+            <text x="411" y="145" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-family="Consolas, monospace">Minimal API :3000</text>
+            <text x="411" y="166" text-anchor="middle" fill="#38bdf8" font-size="11">Cổng giao tiếp trung tâm</text>
+          </g>
+
+          <!-- Node 3: Assignment.GrpcService -->
+          <g id="node-grpc" class="arch-node">
+            <rect x="648" y="24" width="212" height="78" rx="10" />
+            <text x="754" y="50" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Assignment.GrpcService</text>
+            <text x="754" y="69" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-family="Consolas, monospace">HTTP/2 h2c :5101</text>
+            <text x="754" y="88" text-anchor="middle" fill="#a5b4fc" font-size="11">Protobuf AssignTicket()</text>
+          </g>
+
+          <!-- Node 4: RabbitMQ -->
+          <g id="node-rmq" class="arch-node">
+            <rect x="648" y="170" width="212" height="82" rx="10" />
+            <text x="754" y="196" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">RabbitMQ Broker</text>
+            <text x="754" y="215" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-family="Consolas, monospace">AMQP :5672</text>
+            <text x="754" y="235" text-anchor="middle" fill="#fbbf24" font-size="11">Queue: support.ticket.jobs</text>
+          </g>
+
+          <!-- Node 5: Assignment.Worker -->
+          <g id="node-worker" class="arch-node">
+            <rect x="925" y="170" width="175" height="82" rx="10" />
+            <text x="1012" y="196" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Assignment.Worker</text>
+            <text x="1012" y="215" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-family="Consolas, monospace">Console Service</text>
+            <text x="1012" y="235" text-anchor="middle" fill="#4ade80" font-size="11">Xử lý nền &amp; BasicAck</text>
+          </g>
+
+          <!-- Animated Packet Layer -->
+          <g id="packetLayer"></g>
+        </svg>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tab-rest">Bài 1–2: REST API</button>
+      <button class="tab-btn" data-tab="tab-signalr">Bài 3: SignalR</button>
+      <button class="tab-btn" data-tab="tab-graphql">Bài 4: GraphQL</button>
+      <button class="tab-btn" data-tab="tab-grpc">Bài 5: gRPC</button>
+      <button class="tab-btn" data-tab="tab-rabbit">Bài 6: RabbitMQ & Worker</button>
+      <button class="tab-btn" data-tab="tab-e2e">Chạy tổng hợp (1 → 6)</button>
+    </div>
+
+    <!-- TAB 1-2: REST -->
+    <section id="tab-rest" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>1. Tạo Ticket & Kiểm tra hợp lệ (POST /api/tickets)</h2>
+          <p class="desc">Test tạo ticket mới (201 Created) hoặc gửi thiếu dữ liệu để quan sát 400 Bad Request + ApiError.</p>
+          <div class="row">
+            <label class="field">SenderId
+              <input id="restSender" type="text" value="khachhang_01" />
+            </label>
+            <label class="field">Priority
+              <select id="restPriority">
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="field">Content
+              <input id="restContent" type="text" value="Lỗi không thanh toán được qua VNPay" />
+            </label>
+          </div>
+          <div class="row">
+            <button onclick="restCreateTicket(false)">Gửi POST /api/tickets (Hợp lệ)</button>
+            <button class="danger" onclick="restCreateTicket(true)">Test dữ liệu rỗng (400)</button>
+            <button class="secondary" onclick="restPing()">GET / (Health)</button>
+          </div>
+
+          <h2 style="margin-top:16px;">2. Cập nhật trạng thái (PATCH) & Đọc chi tiết</h2>
+          <div class="row">
+            <label class="field">Ticket ID
+              <input id="restTicketId" type="number" value="1" min="1" />
+            </label>
+            <label class="field">Status mới
+              <select id="restPatchStatus">
+                <option value="0">0 - New</option>
+                <option value="1">1 - Assigned</option>
+                <option value="2">2 - InProgress</option>
+                <option value="3" selected>3 - Resolved</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <button onclick="restGetById()">GET /api/tickets/{id}</button>
+            <button class="warn" onclick="restGetNotFound()">Test 404 (id=999)</button>
+            <button class="ok" onclick="restPatchTicket()">PATCH Status</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Kết quả HTTP & Response Body</h2>
+          <div id="restMeta" class="row"><span class="badge info">Chưa gửi yêu cầu</span></div>
+          <pre id="restOutput" class="console">// Kết quả REST sẽ hiển thị tại đây...</pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <div>
+            <h2 style="margin:0;">Danh sách Ticket hiện tại (GET /api/tickets)</h2>
+            <p class="desc" style="margin:2px 0 0;">Dữ liệu in-memory trên Api — nguồn sự thật cuối cùng.</p>
+          </div>
+          <button class="secondary" onclick="restLoadList()">Tải lại danh sách</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>SenderId</th><th>Content</th><th>Priority</th><th>Assignee</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="restTableBody">
+            <tr><td colspan="6" style="color:var(--muted);">Nhấn "Tải lại danh sách" để xem dữ liệu.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: SIGNALR -->
+    <section id="tab-signalr" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Kết nối Hub thời gian thực (/hub/tickets)</h2>
+          <p class="desc">Mở kết nối SignalR, tạo ticket qua REST và đăng ký <code>WatchTicket(id)</code> để nhận thông báo <code>TicketStatusChanges</code> theo thời gian thực.</p>
+          <div class="row">
+            <span id="srStatusBadge" class="badge err">Disconnected</span>
+            <button class="ok" onclick="srConnect()">Kết nối SignalR</button>
+            <button class="danger" onclick="srDisconnect()">Ngắt kết nối</button>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <label class="field">Theo dõi Ticket ID thủ công
+              <input id="srWatchId" type="number" value="3" min="1" />
+            </label>
+            <button style="margin-top:18px;" onclick="srWatchManual()">Invoke WatchTicket</button>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <button onclick="srRunFullDemo()">Tạo Ticket mới + Tự động WatchTicket + PATCH Resolved</button>
+            <button class="secondary" onclick="clearEl('srLog')">Xóa log</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Timeline sự kiện SignalR nhận được</h2>
+          <pre id="srLog" class="console">// Log sự kiện SignalR (OnConnected, TicketStatusChanges...)</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: GRAPHQL -->
+    <section id="tab-graphql" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Trình tạo truy vấn GraphQL (POST /graphql)</h2>
+          <p class="desc">Chọn chính xác các trường muốn nhận (field selection) để tránh over-fetching hoặc thử trường sai để xem lỗi 400.</p>
+          <div class="checks" id="gqlChecks">
+            <label><input type="checkbox" value="id" checked onchange="syncGqlFromChecks()" /> id</label>
+            <label><input type="checkbox" value="senderId" onchange="syncGqlFromChecks()" /> senderId</label>
+            <label><input type="checkbox" value="content" checked onchange="syncGqlFromChecks()" /> content</label>
+            <label><input type="checkbox" value="priority" checked onchange="syncGqlFromChecks()" /> priority</label>
+            <label><input type="checkbox" value="assignee" onchange="syncGqlFromChecks()" /> assignee</label>
+            <label><input type="checkbox" value="status" onchange="syncGqlFromChecks()" /> status</label>
+            <label><input type="checkbox" value="unknownField" onchange="syncGqlFromChecks()" /> unknownField (test lỗi)</label>
+          </div>
+          <textarea id="gqlQuery">query {
+  tickets {
+    id
+    content
+    priority
+  }
+}</textarea>
+          <div class="row" style="margin-top:10px;">
+            <button onclick="gqlExecute()">Gửi POST /graphql</button>
+            <button class="secondary" onclick="gqlPreset('compact')">Mẫu rút gọn</button>
+            <button class="secondary" onclick="gqlPreset('full')">Mẫu Dashboard đầy đủ</button>
+            <button class="danger" onclick="gqlPreset('invalid')">Mẫu lỗi trường sai</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Kết quả JSON & So sánh kích thước Payload</h2>
+          <div id="gqlMeta" class="row"><span class="badge info">Chưa thực thi truy vấn</span></div>
+          <pre id="gqlOutput" class="console">// Kết quả GraphQL sẽ hiển thị tại đây...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: GRPC -->
+    <section id="tab-grpc" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Gọi trực tiếp Assignment.GrpcService (HTTP/2 :5101)</h2>
+          <p class="desc">Thực thi qua helper endpoint <code>POST /helper/grpc-test</code> trên <code>Client.Web</code> để test chuẩn 4 kịch bản Chương 5 (bao gồm <code>RpcException</code>).</p>
+          <div class="row">
+            <label class="field">TicketId
+              <input id="grpcTicketId" type="number" value="101" />
+            </label>
+            <label class="field">SenderId
+              <input id="grpcSenderId" type="text" value="sv_01" />
+            </label>
+            <label class="field">Priority
+              <select id="grpcPriority">
+                <option value="High">High (→ VIP)</option>
+                <option value="Medium">Medium (→ General)</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="field">Content
+              <input id="grpcContent" type="text" value="Lỗi không truy cập được cổng thanh toán" />
+            </label>
+          </div>
+          <div class="row">
+            <button class="ok" onclick="grpcTest('ok')">1. Gọi hợp lệ</button>
+            <button class="danger" onclick="grpcTest('invalid')">2. Content rỗng (InvalidArgument)</button>
+            <button class="warn" onclick="grpcTest('deadline')">3. Deadline quá hạn (DeadlineExceeded)</button>
+            <button class="secondary" onclick="grpcTest('cancel')">4. Hủy gọi (Cancelled)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Kết quả gRPC & RpcException</h2>
+          <div id="grpcMeta" class="row"><span class="badge info">Chưa gọi gRPC</span></div>
+          <pre id="grpcOutput" class="console">// Kết quả AssignTicketReply hoặc StatusCode lỗi gRPC...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: RABBITMQ -->
+    <section id="tab-rabbit" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Gửi công việc qua RabbitMQ (POST /api/tickets/async)</h2>
+          <p class="desc">API đẩy thông điệp <code>TicketJobMessage</code> vào hàng đợi <code>support.ticket.jobs</code> và trả ngay <code>202 Accepted</code> (<code>Processing</code>) để <code>Assignment.Worker</code> xử lý nền.</p>
+          <div class="row">
+            <label class="field">SenderId
+              <input id="rmqSender" type="text" value="SV001" />
+            </label>
+            <label class="field">Priority
+              <select id="rmqPriority">
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="field">Content
+              <input id="rmqContent" type="text" value="Yêu cầu hỗ trợ xử lý bất đồng bộ qua RabbitMQ" />
+            </label>
+          </div>
+          <div class="row">
+            <button onclick="rmqSendOne()">Gửi 1 Ticket Async (202 Accepted)</button>
+            <button class="warn" onclick="rmqSendBurst(5)">Gửi hàng loạt 5 Ticket (Test tải)</button>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <label class="field">Kiểm tra trạng thái (TicketId >= 1001)
+              <input id="rmqCheckId" type="number" value="1001" min="1001" />
+            </label>
+            <button style="margin-top:18px;" class="secondary" onclick="rmqCheckStatus()">GET /api/tickets/async/{id}</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Nhật ký RabbitMQ Async API</h2>
+          <div id="rmqMeta" class="row"><span class="badge info">Hãy bật RabbitMQ :5672 & Assignment.Worker</span></div>
+          <pre id="rmqOutput" class="console">// Kết quả 202 Accepted, thời gian phản hồi (ms) và gợi ý kiểm tra Worker...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB E2E -->
+    <section id="tab-e2e" class="tab-panel">
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <div>
+            <h2 style="margin:0;">Kiểm thử tự động toàn bộ hệ thống (Bài 1 → Bài 6)</h2>
+            <p class="desc" style="margin:2px 0 0;">Chạy tuần tự các bài để xác nhận toàn bộ các dịch vụ phối hợp đúng trước khi nộp/demo.</p>
+          </div>
+          <button class="ok" onclick="runAllE2E()">Chạy toàn bộ kịch bản (Bài 1 → 6)</button>
+        </div>
+        <div id="e2eList" style="margin-top:12px;">
+          <div class="e2e-step"><span>Bài 1–2: RESTful API (GET /, POST 201, POST lỗi 400, GET 404)</span><span id="e2e-1" class="badge info">Chưa chạy</span></div>
+          <div class="e2e-step"><span>Bài 3: SignalR Hub (/hub/tickets + WatchTicket + TicketStatusChanges)</span><span id="e2e-2" class="badge info">Chưa chạy</span></div>
+          <div class="e2e-step"><span>Bài 4: GraphQL (POST /graphql chọn trường & bắt lỗi trường sai)</span><span id="e2e-3" class="badge info">Chưa chạy</span></div>
+          <div class="e2e-step"><span>Bài 5: gRPC (Assignment.GrpcService OK & InvalidArgument)</span><span id="e2e-4" class="badge info">Chưa chạy</span></div>
+          <div class="e2e-step"><span>Bài 6: RabbitMQ Async (POST /api/tickets/async → 202 Accepted)</span><span id="e2e-5" class="badge info">Chưa chạy</span></div>
+        </div>
+        <pre id="e2eLog" class="console">// Nhật ký chi tiết quá trình chạy E2E...</pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="/lib/signalr.min.js"></script>
+  <script>
+    const statusMap = { 0: "New", 1: "Assigned", 2: "InProgress", 3: "Resolved" };
+    const fmtStatus = s => statusMap[s] ?? String(s);
+    const apiBase = () => document.getElementById("apiUrl").value.trim().replace(/\/+$/, "");
+    const grpcBase = () => document.getElementById("grpcUrl").value.trim().replace(/\/+$/, "");
+
+    function setApiPort(port) {
+      document.getElementById("apiUrl").value = `http://localhost:${port}`;
+      refreshHealth();
+    }
+
+    function clearEl(id) {
+      document.getElementById(id).textContent = "";
+    }
+
+    // Sơ đồ luồng kiến trúc trực quan
+    const flowPresets = {
+      "tab-rest": {
+        nodes: ["node-client", "node-api"],
+        edges: ["edge-rest"],
+        restLabel: "REST GET/POST/PATCH",
+        caption: "Bài 1–2: Client gửi HTTP Request (JSON) → Api xử lý và trả mã 200 / 201 / 400 / 404"
+      },
+      "tab-signalr": {
+        nodes: ["node-client", "node-api", "node-grpc"],
+        edges: ["edge-rest", "edge-signalr", "edge-api-grpc"],
+        restLabel: "POST /api/tickets",
+        caption: "Bài 3: Client tạo ticket qua REST + kết nối WebSocket /hub/tickets nhận TicketStatusChanges real-time"
+      },
+      "tab-graphql": {
+        nodes: ["node-client", "node-api"],
+        edges: ["edge-rest"],
+        restLabel: "POST /graphql",
+        caption: "Bài 4: Client gửi query chọn đúng trường cần lấy tới POST /graphql → SimpleGraphqlExecutor lọc dữ liệu"
+      },
+      "tab-grpc": {
+        nodes: ["node-client", "node-api", "node-grpc"],
+        edges: ["edge-web-grpc", "edge-api-grpc"],
+        restLabel: "HTTP JSON",
+        caption: "Bài 5: Giao tiếp dịch vụ–dịch vụ bằng gRPC HTTP/2 (Protobuf) tới Assignment.GrpcService :5101"
+      },
+      "tab-rabbit": {
+        nodes: ["node-client", "node-api", "node-rmq", "node-worker"],
+        edges: ["edge-rest", "edge-api-rmq", "edge-rmq-worker"],
+        restLabel: "POST /async (202)",
+        caption: "Bài 6: Api trả ngay 202 Accepted, đẩy job vào RabbitMQ → Assignment.Worker nhận và BasicAckAsync"
+      },
+      "tab-e2e": {
+        nodes: ["node-client", "node-api", "node-grpc", "node-rmq", "node-worker"],
+        edges: ["edge-rest", "edge-signalr", "edge-api-grpc", "edge-web-grpc", "edge-api-rmq", "edge-rmq-worker"],
+        restLabel: "REST / GraphQL",
+        caption: "Tổng hợp: Kiểm thử toàn bộ các luồng giao tiếp từ Bài 1 đến Bài 6 trên cùng hệ thống"
+      }
+    };
+
+    let currentTabId = "tab-rest";
+    let currentSpeedScale = 1.2;
+    const speedScale = () => currentSpeedScale;
+    const waitBeat = (ms = 240) => new Promise(r => setTimeout(r, Math.round(ms * speedScale())));
+
+    function setFlowSpeed(btn) {
+      currentSpeedScale = Number(btn.dataset.scale || 1.2);
+      document.querySelectorAll(".speed-btn").forEach(b => b.classList.add("secondary"));
+      btn.classList.remove("secondary");
+      playCurrentTabDemo();
+    }
+
+    function pulseNode(nodeId) {
+      const el = document.getElementById(nodeId);
+      if (!el) return;
+      el.classList.add("active", "pulse");
+      setTimeout(() => el.classList.remove("pulse"), 700);
+    }
+
+    function animatePacket({ pathId, reverse = false, label = "MSG", color = "#38bdf8", duration = 1200, endNode = null }) {
+      const actualDuration = Math.max(250, Math.round(duration * speedScale()));
+      return new Promise(resolve => {
+        const body = document.getElementById("archBody");
+        const path = document.getElementById(pathId);
+        const layer = document.getElementById("packetLayer");
+        if (!path || !layer || (body && body.style.display === "none")) {
+          resolve();
+          return;
+        }
+
+        const total = path.getTotalLength();
+        const ns = "http://www.w3.org/2000/svg";
+        const g = document.createElementNS(ns, "g");
+
+        const pillW = Math.max(46, label.length * 7.8 + 16);
+        const rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("x", -pillW / 2);
+        rect.setAttribute("y", -12);
+        rect.setAttribute("width", pillW);
+        rect.setAttribute("height", 24);
+        rect.setAttribute("rx", 12);
+        rect.setAttribute("fill", "#0b1220");
+        rect.setAttribute("stroke", color);
+        rect.setAttribute("stroke-width", "2.2");
+        rect.style.filter = `drop-shadow(0 0 8px ${color})`;
+
+        const txt = document.createElementNS(ns, "text");
+        txt.setAttribute("x", 0);
+        txt.setAttribute("y", 4);
+        txt.setAttribute("text-anchor", "middle");
+        txt.setAttribute("fill", color);
+        txt.setAttribute("font-size", "11");
+        txt.setAttribute("font-weight", "700");
+        txt.setAttribute("font-family", "Consolas, monospace");
+        txt.textContent = label;
+
+        g.appendChild(rect);
+        g.appendChild(txt);
+        layer.appendChild(g);
+
+        const start = performance.now();
+        function step(now) {
+          const p = Math.min(1, (now - start) / actualDuration);
+          const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          const dist = reverse ? total * (1 - eased) : total * eased;
+          const pt = path.getPointAtLength(dist);
+          g.setAttribute("transform", `translate(${pt.x}, ${pt.y})`);
+          if (p < 1) {
+            requestAnimationFrame(step);
+          } else {
+            g.remove();
+            if (endNode) pulseNode(endNode);
+            resolve();
+          }
+        }
+        requestAnimationFrame(step);
+      });
+    }
+
+    async function playCurrentTabDemo(tabId = currentTabId) {
+      if (tabId === "tab-rest") {
+        await animatePacket({ pathId: "path-rest", label: "REST", color: "#38bdf8", duration: 1150, endNode: "node-api" });
+        await waitBeat(220);
+        await animatePacket({ pathId: "path-rest", reverse: true, label: "200 JSON", color: "#4ade80", duration: 1150, endNode: "node-client" });
+      } else if (tabId === "tab-signalr") {
+        await animatePacket({ pathId: "path-rest", label: "POST", color: "#38bdf8", duration: 1050, endNode: "node-api" });
+        await waitBeat(200);
+        await animatePacket({ pathId: "path-api-grpc", label: "gRPC", color: "#a5b4fc", duration: 1200, endNode: "node-grpc" });
+        await waitBeat(200);
+        await animatePacket({ pathId: "path-api-grpc", reverse: true, label: "VIP", color: "#a5b4fc", duration: 1100, endNode: "node-api" });
+        await waitBeat(200);
+        await animatePacket({ pathId: "path-signalr", label: "WS Push", color: "#4ade80", duration: 1250, endNode: "node-client" });
+      } else if (tabId === "tab-graphql") {
+        await animatePacket({ pathId: "path-rest", label: "Query{}", color: "#38bdf8", duration: 1150, endNode: "node-api" });
+        await waitBeat(220);
+        await animatePacket({ pathId: "path-rest", reverse: true, label: "Fields", color: "#4ade80", duration: 1150, endNode: "node-client" });
+      } else if (tabId === "tab-grpc") {
+        await animatePacket({ pathId: "path-web-grpc", label: "Protobuf", color: "#a5b4fc", duration: 1450, endNode: "node-grpc" });
+        await waitBeat(220);
+        await animatePacket({ pathId: "path-web-grpc", reverse: true, label: "Reply", color: "#4ade80", duration: 1400, endNode: "node-client" });
+      } else if (tabId === "tab-rabbit") {
+        await animatePacket({ pathId: "path-rest", label: "POST", color: "#38bdf8", duration: 1000, endNode: "node-api" });
+        await waitBeat(180);
+        animatePacket({ pathId: "path-rest", reverse: true, label: "202", color: "#4ade80", duration: 1000, endNode: "node-client" });
+        await animatePacket({ pathId: "path-api-rmq", label: "AMQP", color: "#fbbf24", duration: 1250, endNode: "node-rmq" });
+        await waitBeat(220);
+        await animatePacket({ pathId: "path-rmq-worker", label: "Job", color: "#fbbf24", duration: 1100, endNode: "node-worker" });
+        await waitBeat(220);
+        await animatePacket({ pathId: "path-rmq-worker", reverse: true, label: "ACK", color: "#4ade80", duration: 1050, endNode: "node-rmq" });
+      } else {
+        await playCurrentTabDemo("tab-signalr");
+        await waitBeat(300);
+        await playCurrentTabDemo("tab-rabbit");
+      }
+    }
+
+    function setFlowMode(tabId) {
+      currentTabId = tabId;
+      const preset = flowPresets[tabId] || flowPresets["tab-rest"];
+      document.querySelectorAll(".arch-node").forEach(n => {
+        n.classList.toggle("active", preset.nodes.includes(n.id));
+      });
+      document.querySelectorAll(".arch-edge").forEach(e => {
+        e.classList.toggle("active", preset.edges.includes(e.id));
+      });
+      document.getElementById("lbl-rest").textContent = preset.restLabel;
+      document.getElementById("archCaption").textContent = preset.caption;
+      playCurrentTabDemo(tabId);
+    }
+
+    function flashFlow(nodeIds, edgeIds, caption) {
+      if (caption) document.getElementById("archCaption").textContent = caption;
+      nodeIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add("active", "pulse");
+          setTimeout(() => el.classList.remove("pulse"), 900);
+        }
+      });
+      edgeIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add("active", "pulse");
+          setTimeout(() => el.classList.remove("pulse"), 900);
+        }
+      });
+    }
+
+    function toggleArch() {
+      const body = document.getElementById("archBody");
+      const btn = document.getElementById("toggleArchBtn");
+      const hidden = body.style.display === "none";
+      body.style.display = hidden ? "block" : "none";
+      btn.textContent = hidden ? "Thu gọn sơ đồ" : "Mở rộng sơ đồ";
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+        setFlowMode(btn.dataset.tab);
+      });
+    });
+
+    async function refreshHealth() {
+      try {
+        const res = await fetch(`/helper/health?apiUrl=${encodeURIComponent(apiBase())}&grpcUrl=${encodeURIComponent(grpcBase())}`);
+        const data = await res.json();
+        setDot("dotApi", data.api);
+        setDot("dotGrpc", data.grpc);
+        setDot("dotRmq", data.rabbitmq);
+      } catch {
+        setDot("dotApi", false);
+        setDot("dotGrpc", false);
+        setDot("dotRmq", false);
+      }
+    }
+
+    function setDot(id, ok) {
+      const el = document.getElementById(id);
+      el.classList.remove("up", "down");
+      el.classList.add(ok ? "up" : "down");
+    }
+
+    async function callApi(path, options = {}) {
+      const method = options.method || "GET";
+      const reqLabel = path.startsWith("/graphql")
+        ? "Query{}"
+        : path.startsWith("/api/tickets/async")
+          ? `${method} async`
+          : method;
+
+      if (path.startsWith("/graphql")) {
+        flashFlow(["node-client", "node-api"], ["edge-rest"], "Đang gửi GraphQL Query tới Api (/graphql)...");
+      } else if (path.startsWith("/api/tickets/async")) {
+        flashFlow(["node-client", "node-api", "node-rmq", "node-worker"], ["edge-rest", "edge-api-rmq", "edge-rmq-worker"], "Api nhận yêu cầu (202 Accepted) → RabbitMQ → Assignment.Worker");
+      } else if (path === "/api/tickets" && method === "POST") {
+        flashFlow(["node-client", "node-api", "node-grpc"], ["edge-rest", "edge-api-grpc", "edge-signalr"], "Client → Api (REST 201) → gọi gRPC AssignTicket → đẩy SignalR");
+      } else {
+        flashFlow(["node-client", "node-api"], ["edge-rest"], `Client → Api: ${method} ${path}`);
+      }
+
+      const reqAnim = animatePacket({ pathId: "path-rest", label: reqLabel, color: "#38bdf8", duration: 950, endNode: "node-api" });
+
+      const t0 = performance.now();
+      const res = await fetch(`${apiBase()}${path}`, options);
+      const text = await res.text();
+      const ms = Math.round(performance.now() - t0);
+      let json = null;
+      try { json = text ? JSON.parse(text) : null; } catch {}
+
+      await reqAnim;
+      const resColor = res.ok ? "#4ade80" : "#f87171";
+      animatePacket({ pathId: "path-rest", reverse: true, label: `${res.status}`, color: resColor, duration: 950, endNode: "node-client" });
+
+      if (path === "/api/tickets" && method === "POST" && res.status === 201) {
+        setTimeout(async () => {
+          await animatePacket({ pathId: "path-api-grpc", label: "gRPC", color: "#a5b4fc", duration: 1100, endNode: "node-grpc" });
+          await waitBeat(180);
+          await animatePacket({ pathId: "path-api-grpc", reverse: true, label: "Reply", color: "#a5b4fc", duration: 1050, endNode: "node-api" });
+        }, 1200);
+      } else if (path === "/api/tickets/async" && method === "POST" && res.status === 202) {
+        (async () => {
+          await waitBeat(200);
+          await animatePacket({ pathId: "path-api-rmq", label: "AMQP", color: "#fbbf24", duration: 1150, endNode: "node-rmq" });
+          await waitBeat(200);
+          await animatePacket({ pathId: "path-rmq-worker", label: "Job", color: "#fbbf24", duration: 1100, endNode: "node-worker" });
+          await waitBeat(200);
+          await animatePacket({ pathId: "path-rmq-worker", reverse: true, label: "ACK", color: "#4ade80", duration: 1000, endNode: "node-rmq" });
+        })();
+      }
+
+      return { status: res.status, ok: res.ok, ms, bytes: new Blob([text]).size, json, text };
+    }
+
+    function showRestResult(r, label) {
+      const badgeClass = r.ok ? "ok" : (r.status >= 400 ? "err" : "warn");
+      document.getElementById("restMeta").innerHTML =
+        `<span class="badge ${badgeClass}">HTTP ${r.status}</span>` +
+        `<span class="badge info">${r.ms} ms</span>` +
+        `<span class="badge info">${label}</span>`;
+      document.getElementById("restOutput").textContent =
+        r.json ? JSON.stringify(r.json, null, 2) : r.text;
+    }
+
+    async function restPing() {
+      try {
+        const r = await callApi("/");
+        showRestResult(r, "GET /");
+      } catch (e) {
+        document.getElementById("restOutput").textContent = "Lỗi kết nối Api: " + e.message;
+      }
+    }
+
+    async function restLoadList() {
+      try {
+        const r = await callApi("/api/tickets");
+        showRestResult(r, "GET /api/tickets");
+        const tbody = document.getElementById("restTableBody");
+        if (!Array.isArray(r.json) || r.json.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Không có ticket nào.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = r.json.map(t => `
+          <tr>
+            <td>#${t.id}</td>
+            <td>${t.senderId}</td>
+            <td>${t.content}</td>
+            <td>${t.priority}</td>
+            <td>${t.assignee ?? "<span style='color:var(--muted)'>Chưa gán</span>"}</td>
+            <td><span class="badge info">${fmtStatus(t.status)}</span></td>
+          </tr>`).join("");
+      } catch (e) {
+        document.getElementById("restOutput").textContent = "Lỗi tải danh sách: " + e.message;
+      }
+    }
+
+    async function restCreateTicket(sendEmpty) {
+      const payload = sendEmpty
+        ? { senderId: "", content: "", priority: "High" }
+        : {
+            senderId: document.getElementById("restSender").value,
+            content: document.getElementById("restContent").value,
+            priority: document.getElementById("restPriority").value
+          };
+      try {
+        const r = await callApi("/api/tickets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        showRestResult(r, "POST /api/tickets");
+        if (r.json?.id) {
+          document.getElementById("restTicketId").value = r.json.id;
+          restLoadList();
+        }
+      } catch (e) {
+        document.getElementById("restOutput").textContent = "Lỗi gửi POST: " + e.message;
+      }
+    }
+
+    async function restGetById() {
+      const id = document.getElementById("restTicketId").value;
+      const r = await callApi(`/api/tickets/${id}`);
+      showRestResult(r, `GET /api/tickets/${id}`);
+    }
+
+    async function restGetNotFound() {
+      const r = await callApi("/api/tickets/999");
+      showRestResult(r, "GET /api/tickets/999");
+    }
+
+    async function restPatchTicket() {
+      const id = document.getElementById("restTicketId").value;
+      const status = Number(document.getElementById("restPatchStatus").value);
+      const r = await callApi(`/api/tickets/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+      showRestResult(r, `PATCH /api/tickets/${id}/status`);
+      restLoadList();
+    }
+
+    // SignalR (Bài 3)
+    let srConnection = null;
+    let srListeners = [];
+
+    function appendSrLog(line) {
+      const el = document.getElementById("srLog");
+      const now = new Date().toLocaleTimeString();
+      el.textContent += `\n[${now}] ${line}`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function setSrBadge(text, cls) {
+      const b = document.getElementById("srStatusBadge");
+      b.textContent = text;
+      b.className = `badge ${cls}`;
+    }
+
+    async function srConnect() {
+      if (srConnection && srConnection.state === signalR.HubConnectionState.Connected) {
+        appendSrLog("Đã kết nối sẵn tới SignalR Hub.");
+        return;
+      }
+      srConnection = new signalR.HubConnectionBuilder()
+        .withUrl(`${apiBase()}/hub/tickets`)
+        .withAutomaticReconnect()
+        .build();
+
+      srConnection.on("TicketStatusChanges", msg => {
+        flashFlow(["node-api", "node-client"], ["edge-signalr"], `SignalR Push: Ticket #${msg.ticketId} → ${fmtStatus(msg.status)}`);
+        animatePacket({ pathId: "path-signalr", label: fmtStatus(msg.status), color: "#4ade80", duration: 1200, endNode: "node-client" });
+        appendSrLog(`[SignalR] Ticket #${msg.ticketId} -> ${fmtStatus(msg.status)} | người xử lý: ${msg.assignee ?? "Chưa gán"}`);
+        srListeners.forEach(fn => fn(msg));
+      });
+      srConnection.onreconnecting(() => {
+        setSrBadge("Reconnecting", "warn");
+        appendSrLog("[Lifecycle] Mất kết nối, đang kết nối lại...");
+      });
+      srConnection.onreconnected(() => {
+        setSrBadge("Connected", "ok");
+        appendSrLog("[Lifecycle] Đã kết nối lại.");
+      });
+      srConnection.onclose(() => {
+        setSrBadge("Disconnected", "err");
+        appendSrLog("[Lifecycle] Kết nối SignalR đã đóng.");
+      });
+
+      await srConnection.start();
+      setSrBadge("Connected", "ok");
+      appendSrLog(`Đã kết nối tới ${apiBase()}/hub/tickets`);
+    }
+
+    async function srDisconnect() {
+      if (srConnection) {
+        await srConnection.stop();
+        srConnection = null;
+      }
+    }
+
+    async function srWatchManual() {
+      if (!srConnection || srConnection.state !== signalR.HubConnectionState.Connected) {
+        await srConnect();
+      }
+      const id = Number(document.getElementById("srWatchId").value);
+      await srConnection.invoke("WatchTicket", id);
+      appendSrLog(`Đã gọi WatchTicket(${id})`);
+    }
+
+    async function srRunFullDemo() {
+      await srConnect();
+      const created = await callApi("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          senderId: "web_client",
+          content: "Demo SignalR + gRPC từ Client.Web",
+          priority: "High"
+        })
+      });
+      if (!created.ok || !created.json) {
+        appendSrLog("Tạo ticket thất bại: " + created.status);
+        return;
+      }
+      const ticketId = created.json.id;
+      document.getElementById("srWatchId").value = ticketId;
+      appendSrLog(`[REST] Đã tạo Ticket #${ticketId} | Trạng thái ban đầu: ${fmtStatus(created.json.status)}`);
+      await srConnection.invoke("WatchTicket", ticketId);
+      appendSrLog(`Đang theo dõi Ticket #${ticketId} (chờ gRPC gán nhóm & cập nhật)...`);
+
+      setTimeout(async () => {
+        await callApi(`/api/tickets/${ticketId}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: 3 })
+        });
+        appendSrLog(`[REST] Đã gửi PATCH Resolved cho Ticket #${ticketId}`);
+      }, 4500);
+    }
+
+    // GraphQL (Bài 4)
+    function syncGqlFromChecks() {
+      const fields = [...document.querySelectorAll("#gqlChecks input:checked")].map(c => c.value);
+      const body = fields.length ? fields.join("\n    ") : "id";
+      document.getElementById("gqlQuery").value = `query {\n  tickets {\n    ${body}\n  }\n}`;
+    }
+
+    function gqlPreset(type) {
+      const checks = document.querySelectorAll("#gqlChecks input");
+      const map = {
+        compact: ["id", "content", "priority"],
+        full: ["id", "senderId", "content", "priority", "assignee", "status"],
+        invalid: ["id", "unknownField"]
+      };
+      const target = map[type] || [];
+      checks.forEach(c => c.checked = target.includes(c.value));
+      syncGqlFromChecks();
+    }
+
+    async function gqlExecute() {
+      const query = document.getElementById("gqlQuery").value;
+      const r = await callApi("/graphql", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query })
+      });
+      const cls = r.ok ? "ok" : "err";
+      document.getElementById("gqlMeta").innerHTML =
+        `<span class="badge ${cls}">HTTP ${r.status}</span>` +
+        `<span class="badge info">${r.bytes} bytes</span>` +
+        `<span class="badge info">${r.ms} ms</span>`;
+      document.getElementById("gqlOutput").textContent =
+        r.json ? JSON.stringify(r.json, null, 2) : r.text;
+    }
+
+    // gRPC (Bài 5)
+    async function grpcTest(mode) {
+      flashFlow(["node-client", "node-grpc"], ["edge-web-grpc"], `Đang gọi trực tiếp gRPC AssignmentService (${mode})...`);
+      const reqAnim = animatePacket({ pathId: "path-web-grpc", label: "gRPC", color: "#a5b4fc", duration: 1300, endNode: "node-grpc" });
+      const payload = {
+        grpcUrl: grpcBase(),
+        ticketId: Number(document.getElementById("grpcTicketId").value),
+        senderId: document.getElementById("grpcSenderId").value,
+        content: mode === "invalid" ? "" : document.getElementById("grpcContent").value,
+        priority: document.getElementById("grpcPriority").value,
+        simulateDeadlineExceeded: mode === "deadline",
+        simulateCancel: mode === "cancel"
+      };
+      const res = await fetch("/helper/grpc-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      await reqAnim;
+      await waitBeat(180);
+      animatePacket({
+        pathId: "path-web-grpc",
+        reverse: true,
+        label: data.statusCode || "Err",
+        color: data.ok ? "#4ade80" : "#f87171",
+        duration: 1300,
+        endNode: "node-client"
+      });
+      const cls = data.ok ? "ok" : "err";
+      document.getElementById("grpcMeta").innerHTML =
+        `<span class="badge ${cls}">StatusCode: ${data.statusCode}</span>` +
+        `<span class="badge info">${data.elapsedMs} ms</span>`;
+      document.getElementById("grpcOutput").textContent = JSON.stringify(data, null, 2);
+    }
+
+    // RabbitMQ (Bài 6)
+    async function rmqSendOne() {
+      const payload = {
+        senderId: document.getElementById("rmqSender").value,
+        content: document.getElementById("rmqContent").value,
+        priority: document.getElementById("rmqPriority").value
+      };
+      const r = await callApi("/api/tickets/async", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const cls = r.status === 202 ? "ok" : "err";
+      document.getElementById("rmqMeta").innerHTML =
+        `<span class="badge ${cls}">HTTP ${r.status}</span>` +
+        `<span class="badge info">${r.ms} ms</span>`;
+      document.getElementById("rmqOutput").textContent =
+        r.json ? JSON.stringify(r.json, null, 2) : r.text;
+      if (r.json?.ticketId) {
+        document.getElementById("rmqCheckId").value = r.json.ticketId;
+      }
+    }
+
+    async function rmqSendBurst(count) {
+      const results = [];
+      for (let i = 1; i <= count; i++) {
+        const r = await callApi("/api/tickets/async", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            senderId: `SV_BURST_${i}`,
+            content: `Burst job #${i} - kiem tra canh tranh Worker`,
+            priority: i % 2 === 1 ? "High" : "Medium"
+          })
+        });
+        results.push({ status: r.status, ms: r.ms, body: r.json ?? r.text });
+      }
+      document.getElementById("rmqMeta").innerHTML =
+        `<span class="badge ok">Đã gửi ${count} jobs</span>`;
+      document.getElementById("rmqOutput").textContent =
+        JSON.stringify(results, null, 2) +
+        "\n\n// Quan sát console của Assignment.Worker để thấy các worker nhận message!";
+    }
+
+    async function rmqCheckStatus() {
+      const id = document.getElementById("rmqCheckId").value;
+      const r = await callApi(`/api/tickets/async/${id}`);
+      const cls = r.ok ? "ok" : "err";
+      document.getElementById("rmqMeta").innerHTML =
+        `<span class="badge ${cls}">HTTP ${r.status}</span>` +
+        `<span class="badge info">${r.ms} ms</span>`;
+      document.getElementById("rmqOutput").textContent =
+        r.json ? JSON.stringify(r.json, null, 2) : (r.text || "NotFound");
+    }
+
+    // E2E 1-6
+    function setE2E(id, ok, label) {
+      const el = document.getElementById(id);
+      el.className = `badge ${ok ? "ok" : "err"}`;
+      el.textContent = label;
+    }
+
+    function appendE2ELog(msg) {
+      const el = document.getElementById("e2eLog");
+      el.textContent += `\n${msg}`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    async function runAllE2E() {
+      clearEl("e2eLog");
+      appendE2ELog("Bắt đầu chạy kiểm thử tổng hợp Bài 1 → Bài 6...");
+      ["e2e-1", "e2e-2", "e2e-3", "e2e-4", "e2e-5"].forEach(id => {
+        const el = document.getElementById(id);
+        el.className = "badge warn";
+        el.textContent = "Đang chạy...";
+      });
+
+      // 1-2: REST
+      try {
+        const ping = await callApi("/");
+        const bad = await callApi("/api/tickets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ senderId: "", content: "", priority: "High" })
+        });
+        const nf = await callApi("/api/tickets/999");
+        const ok12 = ping.status === 200 && bad.status === 400 && nf.status === 404;
+        setE2E("e2e-1", ok12, ok12 ? "PASS" : "FAIL");
+        appendE2ELog(`[Bài 1-2] GET /=${ping.status}, POST rỗng=${bad.status}, GET 999=${nf.status}`);
+      } catch (e) {
+        setE2E("e2e-1", false, "FAIL");
+        appendE2ELog("[Bài 1-2] Lỗi: " + e.message);
+      }
+
+      // 3: SignalR + 5: gRPC indirect
+      let srPassed = false;
+      try {
+        await srConnect();
+        const created = await callApi("/api/tickets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ senderId: "e2e_user", content: "E2E test ticket", priority: "High" })
+        });
+        const ticketId = created.json.id;
+        const received = await new Promise(async resolve => {
+          const timer = setTimeout(() => resolve(false), 6000);
+          const listener = msg => {
+            if (msg.ticketId === ticketId && fmtStatus(msg.status) === "Assigned") {
+              clearTimeout(timer);
+              srListeners = srListeners.filter(x => x !== listener);
+              resolve(msg);
+            }
+          };
+          srListeners.push(listener);
+          await srConnection.invoke("WatchTicket", ticketId);
+        });
+        srPassed = Boolean(received);
+        setE2E("e2e-2", srPassed, srPassed ? "PASS" : "FAIL");
+        appendE2ELog(`[Bài 3] SignalR nhận Assigned cho #${ticketId}: ${srPassed ? received.assignee : "Timeout"}`);
+      } catch (e) {
+        setE2E("e2e-2", false, "FAIL");
+        appendE2ELog("[Bài 3] Lỗi: " + e.message);
+      }
+
+      // 4: GraphQL
+      try {
+        const gOk = await callApi("/graphql", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: "query { tickets { id content } }" })
+        });
+        const gErr = await callApi("/graphql", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: "query { tickets { id badField } }" })
+        });
+        const pass4 = gOk.status === 200 && gErr.status === 400;
+        setE2E("e2e-3", pass4, pass4 ? "PASS" : "FAIL");
+        appendE2ELog(`[Bài 4] GraphQL hợp lệ=${gOk.status} (${gOk.bytes}B), trường sai=${gErr.status}`);
+      } catch (e) {
+        setE2E("e2e-3", false, "FAIL");
+        appendE2ELog("[Bài 4] Lỗi: " + e.message);
+      }
+
+      // 5: gRPC Direct
+      try {
+        const rOk = await (await fetch("/helper/grpc-test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ grpcUrl: grpcBase(), ticketId: 500, senderId: "e2e", content: "Test gRPC", priority: "High" })
+        })).json();
+        const rInv = await (await fetch("/helper/grpc-test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ grpcUrl: grpcBase(), ticketId: 501, senderId: "e2e", content: "", priority: "High" })
+        })).json();
+        const pass5 = rOk.ok && rOk.reply?.assignee === "support_team_VIP" && rInv.statusCode === "InvalidArgument";
+        setE2E("e2e-4", pass5, pass5 ? "PASS" : "FAIL");
+        appendE2ELog(`[Bài 5] gRPC OK -> ${rOk.reply?.assignee}, Rỗng -> ${rInv.statusCode}`);
+      } catch (e) {
+        setE2E("e2e-4", false, "FAIL");
+        appendE2ELog("[Bài 5] Lỗi: " + e.message);
+      }
+
+      // 6: RabbitMQ Async
+      try {
+        const rmq = await callApi("/api/tickets/async", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ senderId: "e2e_rmq", content: "E2E RabbitMQ job", priority: "High" })
+        });
+        const pass6 = rmq.status === 202 && rmq.json?.status === "Processing";
+        setE2E("e2e-5", pass6, pass6 ? "PASS" : "FAIL");
+        appendE2ELog(`[Bài 6] POST /api/tickets/async=${rmq.status} (${rmq.ms}ms), ticketId=${rmq.json?.ticketId}`);
+      } catch (e) {
+        setE2E("e2e-5", false, "FAIL");
+        appendE2ELog("[Bài 6] Lỗi: " + e.message);
+      }
+
+      refreshHealth();
+    }
+
+    refreshHealth();
+    setInterval(refreshHealth, 8000);
+  </script>
+</body>
+</html>

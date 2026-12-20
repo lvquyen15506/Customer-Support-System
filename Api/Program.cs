@@ -22,7 +22,18 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton<TicketProcessingStore>();
 builder.Services.AddSingleton<RabbitMqPublisher>();
 
+// Cho phép Client.Web (trình duyệt) gọi REST, GraphQL và kết nối SignalR
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+        policy.AllowAnyHeader()
+              .AllowAnyMethod()
+              .SetIsOriginAllowed(_ => true)
+              .AllowCredentials());
+});
+
 var app = builder.Build();
+app.UseCors();
 
 var tickets = new List<TicketDto>
 {

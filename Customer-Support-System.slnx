@@ -2,6 +2,7 @@
   <Project Path="Api/Api.csproj" />
   <Project Path="Assignment.GrpcService/Assignment.GrpcService.csproj" />
   <Project Path="Assignment.Worker/Assignment.Worker.csproj" />
+  <Project Path="Client.Web/Client.Web.csproj" />
   <Project Path="Client/Client.csproj" />
   <Project Path="Support.Contracts/Support.Contracts.csproj" />
 </Solution>
