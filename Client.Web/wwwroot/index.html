@@ -382,9 +382,14 @@
         <label for="grpcUrl">gRPC</label>
         <input id="grpcUrl" type="text" value="http://localhost:5101" />
       </div>
+      <div class="config-group">
+        <label for="notifyUrl">Notify</label>
+        <input id="notifyUrl" type="text" value="http://localhost:5300" />
+      </div>
       <div class="health-pills">
         <span class="pill"><span id="dotApi" class="dot"></span> Api</span>
         <span class="pill"><span id="dotGrpc" class="dot"></span> gRPC :5101</span>
+        <span class="pill"><span id="dotNotify" class="dot"></span> Notify :5300</span>
         <span class="pill"><span id="dotRmq" class="dot"></span> RabbitMQ :5672</span>
         <button class="secondary sm" onclick="refreshHealth()">Kiểm tra</button>
       </div>
@@ -412,7 +417,7 @@
         </div>
       </div>
       <div id="archBody" class="arch-svg-wrap">
-        <svg viewBox="0 0 1120 275" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 1120 355" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <marker id="arrowDim" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
               <path d="M0,1 L7,4 L0,7 Z" fill="#475569" />
@@ -457,8 +462,26 @@
 
           <!-- Edge: RabbitMQ -> Assignment.Worker -->
           <g id="edge-rmq-worker" class="arch-edge">
-            <path id="path-rmq-worker" d="M 860 212 L 925 212" marker-end="url(#arrowActive)" />
-            <text x="891" y="198" text-anchor="middle">Consume+ACK</text>
+            <path id="path-rmq-worker" d="M 860 198 L 925 198" marker-end="url(#arrowActive)" />
+            <text x="891" y="186" text-anchor="middle">Job+ACK</text>
+          </g>
+
+          <!-- Edge: Assignment.Worker -> RabbitMQ Topic Exchange -->
+          <g id="edge-worker-rmq" class="arch-edge">
+            <path id="path-worker-rmq" d="M 925 232 L 860 232" marker-end="url(#arrowActive)" />
+            <text x="892" y="250" text-anchor="middle">ticket.assigned</text>
+          </g>
+
+          <!-- Edge: RabbitMQ -> Notification.Api -->
+          <g id="edge-rmq-notify" class="arch-edge">
+            <path id="path-rmq-notify" d="M 648 232 L 580 232 L 580 301 L 510 301" marker-end="url(#arrowActive)" />
+            <text x="585" y="318" text-anchor="middle">Subscribe (support.notifications)</text>
+          </g>
+
+          <!-- Edge: Notification.Api -> Client (SignalR) -->
+          <g id="edge-notify-client" class="arch-edge">
+            <path id="path-notify-client" d="M 312 301 L 112 301 L 112 190" marker-end="url(#arrowActive)" />
+            <text x="205" y="318" text-anchor="middle">SignalR Push (TicketAssigned)</text>
           </g>
 
           <!-- Node 1: Client -->
@@ -498,7 +521,15 @@
             <rect x="925" y="170" width="175" height="82" rx="10" />
             <text x="1012" y="196" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Assignment.Worker</text>
             <text x="1012" y="215" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-family="Consolas, monospace">Console Service</text>
-            <text x="1012" y="235" text-anchor="middle" fill="#4ade80" font-size="11">Xử lý nền &amp; BasicAck</text>
+            <text x="1012" y="235" text-anchor="middle" fill="#4ade80" font-size="11">Xử lý &amp; Phát Event</text>
+          </g>
+
+          <!-- Node 6: Notification.Api -->
+          <g id="node-notify" class="arch-node">
+            <rect x="312" y="262" width="198" height="78" rx="10" />
+            <text x="411" y="288" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Notification.Api</text>
+            <text x="411" y="307" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-family="Consolas, monospace">Subscriber + SignalR :5300</text>
+            <text x="411" y="326" text-anchor="middle" fill="#c084fc" font-size="11">Topic: ticket.assigned</text>
           </g>
 
           <!-- Animated Packet Layer -->
@@ -513,7 +544,8 @@
       <button class="tab-btn" data-tab="tab-graphql">Bài 4: GraphQL</button>
       <button class="tab-btn" data-tab="tab-grpc">Bài 5: gRPC</button>
       <button class="tab-btn" data-tab="tab-rabbit">Bài 6: RabbitMQ & Worker</button>
-      <button class="tab-btn" data-tab="tab-e2e">Chạy tổng hợp (1 → 6)</button>
+      <button class="tab-btn" data-tab="tab-eda">Bài 7: Pub/Sub & Event</button>
+      <button class="tab-btn" data-tab="tab-e2e">Chạy tổng hợp (1 → 7)</button>
     </div>
 
     <!-- TAB 1-2: REST -->
@@ -745,15 +777,61 @@
       </div>
     </section>
 
+    <!-- TAB 7: EVENT-DRIVEN PUB/SUB -->
+    <section id="tab-eda" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Kiến trúc Hướng Sự Kiện (Pub/Sub + Notification.Api :5300)</h2>
+          <p class="desc">Luồng khép kín Chương 7: <code>Api</code> nhận 202 → đẩy job vào queue → <code>Assignment.Worker</code> xử lý &amp; phát event <code>ticket.assigned</code> lên topic exchange <code>support.ticket.events</code> → <code>Notification.Api</code> subscribe &amp; đẩy SignalR <code>TicketAssigned</code> về UI.</p>
+          <div class="row">
+            <span id="edaStatusBadge" class="badge err">Disconnected</span>
+            <button class="ok" onclick="edaConnect()">Kết nối Notification.Api</button>
+            <button class="danger" onclick="edaDisconnect()">Ngắt kết nối</button>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <label class="field">SenderId
+              <input id="edaSender" type="text" value="SV_EDA_01" />
+            </label>
+            <label class="field">Priority
+              <select id="edaPriority">
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="field">Content
+              <input id="edaContent" type="text" value="Test luong Pub/Sub Event-Driven Bai 7" />
+            </label>
+          </div>
+          <div class="row">
+            <button onclick="edaRunFullFlow()">Chạy luồng đầy đủ Bài 7 (Async → Event → SignalR)</button>
+            <button class="secondary" onclick="clearEl('edaLog')">Xóa log</button>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <label class="field">Đọc thông báo đã lưu (TicketId)
+              <input id="edaTicketId" type="number" value="1001" min="1001" />
+            </label>
+            <button style="margin-top:18px;" class="secondary" onclick="edaGetStored()">GET /api/tickets/{id}/notifications</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Nhật ký Sự kiện &amp; SignalR từ Notification.Api</h2>
+          <pre id="edaLog" class="console">// Log kết nối Notification.Api (/hubs/tickets) và sự kiện TicketAssigned...</pre>
+        </div>
+      </div>
+    </section>
+
     <!-- TAB E2E -->
     <section id="tab-e2e" class="tab-panel">
       <div class="card">
         <div class="row" style="justify-content: space-between;">
           <div>
-            <h2 style="margin:0;">Kiểm thử tự động toàn bộ hệ thống (Bài 1 → Bài 6)</h2>
+            <h2 style="margin:0;">Kiểm thử tự động toàn bộ hệ thống (Bài 1 → Bài 7)</h2>
             <p class="desc" style="margin:2px 0 0;">Chạy tuần tự các bài để xác nhận toàn bộ các dịch vụ phối hợp đúng trước khi nộp/demo.</p>
           </div>
-          <button class="ok" onclick="runAllE2E()">Chạy toàn bộ kịch bản (Bài 1 → 6)</button>
+          <button class="ok" onclick="runAllE2E()">Chạy toàn bộ kịch bản (Bài 1 → 7)</button>
         </div>
         <div id="e2eList" style="margin-top:12px;">
           <div class="e2e-step"><span>Bài 1–2: RESTful API (GET /, POST 201, POST lỗi 400, GET 404)</span><span id="e2e-1" class="badge info">Chưa chạy</span></div>
@@ -761,6 +839,7 @@
           <div class="e2e-step"><span>Bài 4: GraphQL (POST /graphql chọn trường & bắt lỗi trường sai)</span><span id="e2e-3" class="badge info">Chưa chạy</span></div>
           <div class="e2e-step"><span>Bài 5: gRPC (Assignment.GrpcService OK & InvalidArgument)</span><span id="e2e-4" class="badge info">Chưa chạy</span></div>
           <div class="e2e-step"><span>Bài 6: RabbitMQ Async (POST /api/tickets/async → 202 Accepted)</span><span id="e2e-5" class="badge info">Chưa chạy</span></div>
+          <div class="e2e-step"><span>Bài 7: Event-Driven Pub/Sub (Worker → ticket.assigned → Notification.Api SignalR)</span><span id="e2e-6" class="badge info">Chưa chạy</span></div>
         </div>
         <pre id="e2eLog" class="console">// Nhật ký chi tiết quá trình chạy E2E...</pre>
       </div>
@@ -773,6 +852,7 @@
     const fmtStatus = s => statusMap[s] ?? String(s);
     const apiBase = () => document.getElementById("apiUrl").value.trim().replace(/\/+$/, "");
     const grpcBase = () => document.getElementById("grpcUrl").value.trim().replace(/\/+$/, "");
+    const notifyBase = () => document.getElementById("notifyUrl").value.trim().replace(/\/+$/, "");
 
     function setApiPort(port) {
       document.getElementById("apiUrl").value = `http://localhost:${port}`;
@@ -815,11 +895,17 @@
         restLabel: "POST /async (202)",
         caption: "Bài 6: Api trả ngay 202 Accepted, đẩy job vào RabbitMQ → Assignment.Worker nhận và BasicAckAsync"
       },
+      "tab-eda": {
+        nodes: ["node-client", "node-api", "node-rmq", "node-worker", "node-notify"],
+        edges: ["edge-rest", "edge-api-rmq", "edge-rmq-worker", "edge-worker-rmq", "edge-rmq-notify", "edge-notify-client"],
+        restLabel: "POST /async (202)",
+        caption: "Bài 7: Worker phát event ticket.assigned lên Topic Exchange → Notification.Api nhận & đẩy SignalR"
+      },
       "tab-e2e": {
-        nodes: ["node-client", "node-api", "node-grpc", "node-rmq", "node-worker"],
-        edges: ["edge-rest", "edge-signalr", "edge-api-grpc", "edge-web-grpc", "edge-api-rmq", "edge-rmq-worker"],
+        nodes: ["node-client", "node-api", "node-grpc", "node-rmq", "node-worker", "node-notify"],
+        edges: ["edge-rest", "edge-signalr", "edge-api-grpc", "edge-web-grpc", "edge-api-rmq", "edge-rmq-worker", "edge-worker-rmq", "edge-rmq-notify", "edge-notify-client"],
         restLabel: "REST / GraphQL",
-        caption: "Tổng hợp: Kiểm thử toàn bộ các luồng giao tiếp từ Bài 1 đến Bài 6 trên cùng hệ thống"
+        caption: "Tổng hợp: Kiểm thử toàn bộ các luồng giao tiếp từ Bài 1 đến Bài 7 trên cùng hệ thống"
       }
     };
 
@@ -929,13 +1015,20 @@
         animatePacket({ pathId: "path-rest", reverse: true, label: "202", color: "#4ade80", duration: 1000, endNode: "node-client" });
         await animatePacket({ pathId: "path-api-rmq", label: "AMQP", color: "#fbbf24", duration: 1250, endNode: "node-rmq" });
         await waitBeat(220);
-        await animatePacket({ pathId: "path-rmq-worker", label: "Job", color: "#fbbf24", duration: 1100, endNode: "node-worker" });
-        await waitBeat(220);
-        await animatePacket({ pathId: "path-rmq-worker", reverse: true, label: "ACK", color: "#4ade80", duration: 1050, endNode: "node-rmq" });
+        await animatePacket({ pathId: "path-rmq-worker", label: "Job+ACK", color: "#fbbf24", duration: 1100, endNode: "node-worker" });
+      } else if (tabId === "tab-eda") {
+        await animatePacket({ pathId: "path-rest", label: "POST", color: "#38bdf8", duration: 950, endNode: "node-api" });
+        animatePacket({ pathId: "path-rest", reverse: true, label: "202", color: "#4ade80", duration: 950, endNode: "node-client" });
+        await animatePacket({ pathId: "path-api-rmq", label: "Job", color: "#fbbf24", duration: 1100, endNode: "node-rmq" });
+        await animatePacket({ pathId: "path-rmq-worker", label: "Consume", color: "#fbbf24", duration: 950, endNode: "node-worker" });
+        await waitBeat(200);
+        await animatePacket({ pathId: "path-worker-rmq", label: "Event", color: "#c084fc", duration: 950, endNode: "node-rmq" });
+        await animatePacket({ pathId: "path-rmq-notify", label: "ticket.assigned", color: "#c084fc", duration: 1200, endNode: "node-notify" });
+        await animatePacket({ pathId: "path-notify-client", label: "TicketAssigned", color: "#4ade80", duration: 1250, endNode: "node-client" });
       } else {
         await playCurrentTabDemo("tab-signalr");
         await waitBeat(300);
-        await playCurrentTabDemo("tab-rabbit");
+        await playCurrentTabDemo("tab-eda");
       }
     }
 
@@ -992,14 +1085,16 @@
 
     async function refreshHealth() {
       try {
-        const res = await fetch(`/helper/health?apiUrl=${encodeURIComponent(apiBase())}&grpcUrl=${encodeURIComponent(grpcBase())}`);
+        const res = await fetch(`/helper/health?apiUrl=${encodeURIComponent(apiBase())}&grpcUrl=${encodeURIComponent(grpcBase())}&notifyUrl=${encodeURIComponent(notifyBase())}`);
         const data = await res.json();
         setDot("dotApi", data.api);
         setDot("dotGrpc", data.grpc);
+        setDot("dotNotify", data.notification);
         setDot("dotRmq", data.rabbitmq);
       } catch {
         setDot("dotApi", false);
         setDot("dotGrpc", false);
+        setDot("dotNotify", false);
         setDot("dotRmq", false);
       }
     }
@@ -1374,7 +1469,88 @@
         r.json ? JSON.stringify(r.json, null, 2) : (r.text || "NotFound");
     }
 
-    // E2E 1-6
+    // Bài 7: Event-Driven Pub/Sub (Notification.Api)
+    let edaConnection = null;
+    let edaListeners = [];
+
+    function appendEdaLog(line) {
+      const el = document.getElementById("edaLog");
+      const now = new Date().toLocaleTimeString();
+      el.textContent += `\n[${now}] ${line}`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function setEdaBadge(text, cls) {
+      const b = document.getElementById("edaStatusBadge");
+      b.textContent = text;
+      b.className = `badge ${cls}`;
+    }
+
+    async function edaConnect() {
+      if (edaConnection && edaConnection.state === signalR.HubConnectionState.Connected) {
+        appendEdaLog("Đã kết nối sẵn tới Notification.Api SignalR Hub.");
+        return;
+      }
+      edaConnection = new signalR.HubConnectionBuilder()
+        .withUrl(`${notifyBase()}/hubs/tickets`)
+        .withAutomaticReconnect()
+        .build();
+
+      edaConnection.on("TicketAssigned", n => {
+        flashFlow(["node-worker", "node-rmq", "node-notify", "node-client"], ["edge-worker-rmq", "edge-rmq-notify", "edge-notify-client"], `Notification.Api nhận event ticket.assigned → SignalR đẩy #${n.ticketId} (${n.assignee})`);
+        (async () => {
+          await animatePacket({ pathId: "path-worker-rmq", label: "Event", color: "#c084fc", duration: 900, endNode: "node-rmq" });
+          await animatePacket({ pathId: "path-rmq-notify", label: "ticket.assigned", color: "#c084fc", duration: 1050, endNode: "node-notify" });
+          await animatePacket({ pathId: "path-notify-client", label: "TicketAssigned", color: "#4ade80", duration: 1100, endNode: "node-client" });
+        })();
+        appendEdaLog(`[Notification.Api SignalR] Ticket #${n.ticketId} -> ${n.status} | assignee=${n.assignee} | ${n.note}`);
+        edaListeners.forEach(fn => fn(n));
+      });
+
+      edaConnection.onclose(() => setEdaBadge("Disconnected", "err"));
+      await edaConnection.start();
+      setEdaBadge("Connected", "ok");
+      appendEdaLog(`Đã kết nối SignalR tới ${notifyBase()}/hubs/tickets`);
+    }
+
+    async function edaDisconnect() {
+      if (edaConnection) {
+        await edaConnection.stop();
+        edaConnection = null;
+      }
+    }
+
+    async function edaRunFullFlow() {
+      await edaConnect();
+      const payload = {
+        senderId: document.getElementById("edaSender").value,
+        content: document.getElementById("edaContent").value,
+        priority: document.getElementById("edaPriority").value
+      };
+      const r = await callApi("/api/tickets/async", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (r.status !== 202 || !r.json?.ticketId) {
+        appendEdaLog(`Lỗi POST /api/tickets/async: HTTP ${r.status}`);
+        return;
+      }
+      const ticketId = r.json.ticketId;
+      document.getElementById("edaTicketId").value = ticketId;
+      appendEdaLog(`[Api] 202 Accepted: ticketId=${ticketId}, status=${r.json.status} (${r.ms}ms)`);
+      await edaConnection.invoke("WatchTicket", String(ticketId));
+      appendEdaLog(`[Notification.Api] Đã gọi WatchTicket(${ticketId}), đang chờ Worker phát event ticket.assigned...`);
+    }
+
+    async function edaGetStored() {
+      const id = document.getElementById("edaTicketId").value;
+      const res = await fetch(`${notifyBase()}/api/tickets/${id}/notifications`);
+      const txt = await res.text();
+      appendEdaLog(`[REST Notification.Api] GET /api/tickets/${id}/notifications -> HTTP ${res.status}: ${txt || "NotFound"}`);
+    }
+
+    // E2E 1-7
     function setE2E(id, ok, label) {
       const el = document.getElementById(id);
       el.className = `badge ${ok ? "ok" : "err"}`;
@@ -1389,8 +1565,8 @@
 
     async function runAllE2E() {
       clearEl("e2eLog");
-      appendE2ELog("Bắt đầu chạy kiểm thử tổng hợp Bài 1 → Bài 6...");
-      ["e2e-1", "e2e-2", "e2e-3", "e2e-4", "e2e-5"].forEach(id => {
+      appendE2ELog("Bắt đầu chạy kiểm thử tổng hợp Bài 1 → Bài 7...");
+      ["e2e-1", "e2e-2", "e2e-3", "e2e-4", "e2e-5", "e2e-6"].forEach(id => {
         const el = document.getElementById(id);
         el.className = "badge warn";
         el.textContent = "Đang chạy...";
@@ -1496,6 +1672,35 @@
       } catch (e) {
         setE2E("e2e-5", false, "FAIL");
         appendE2ELog("[Bài 6] Lỗi: " + e.message);
+      }
+
+      // 7: Event-Driven Pub/Sub (Notification.Api)
+      try {
+        await edaConnect();
+        const rmq7 = await callApi("/api/tickets/async", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ senderId: "e2e_eda", content: "E2E Pub/Sub event", priority: "High" })
+        });
+        const tid = rmq7.json?.ticketId;
+        const notif = await new Promise(async resolve => {
+          const timer = setTimeout(() => resolve(null), 8000);
+          const fn = n => {
+            if (n.ticketId === tid) {
+              clearTimeout(timer);
+              edaListeners = edaListeners.filter(x => x !== fn);
+              resolve(n);
+            }
+          };
+          edaListeners.push(fn);
+          await edaConnection.invoke("WatchTicket", String(tid));
+        });
+        const pass7 = Boolean(notif && notif.assignee === "support_team_VIP");
+        setE2E("e2e-6", pass7, pass7 ? "PASS" : "FAIL");
+        appendE2ELog(`[Bài 7] Pub/Sub Ticket #${tid}: ${pass7 ? `Notification.Api nhận ${notif.assignee}` : "Timeout"}`);
+      } catch (e) {
+        setE2E("e2e-6", false, "FAIL");
+        appendE2ELog("[Bài 7] Lỗi: " + e.message);
       }
 
       refreshHealth();

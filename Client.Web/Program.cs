@@ -22,25 +22,29 @@ var app = builder.Build();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-// Kiểm tra nhanh trạng thái Api, Assignment.GrpcService và RabbitMQ
+// Kiểm tra nhanh trạng thái Api, Assignment.GrpcService, Notification.Api và RabbitMQ
 app.MapGet("/helper/health", async (
     string? apiUrl,
     string? grpcUrl,
+    string? notifyUrl,
     IHttpClientFactory httpClientFactory) =>
 {
     var targetApi = string.IsNullOrWhiteSpace(apiUrl) ? "http://localhost:3000" : apiUrl.TrimEnd('/');
     var targetGrpc = string.IsNullOrWhiteSpace(grpcUrl) ? "http://localhost:5101" : grpcUrl.TrimEnd('/');
+    var targetNotify = string.IsNullOrWhiteSpace(notifyUrl) ? "http://localhost:5300" : notifyUrl.TrimEnd('/');
 
     var apiTask = CheckHttpAsync(httpClientFactory.CreateClient(), targetApi);
     var grpcTask = CheckTcpFromUriAsync(targetGrpc, 5101);
+    var notifyTask = CheckHttpAsync(httpClientFactory.CreateClient(), targetNotify);
     var rabbitTask = CheckTcpAsync("127.0.0.1", 5672);
 
-    await Task.WhenAll(apiTask, grpcTask, rabbitTask);
+    await Task.WhenAll(apiTask, grpcTask, notifyTask, rabbitTask);
 
     return Results.Ok(new
     {
         api = apiTask.Result,
         grpc = grpcTask.Result,
+        notification = notifyTask.Result,
         rabbitmq = rabbitTask.Result
     });
 });
