@@ -4,5 +4,6 @@
   <Project Path="Assignment.Worker/Assignment.Worker.csproj" />
   <Project Path="Client.Web/Client.Web.csproj" />
   <Project Path="Client/Client.csproj" />
+  <Project Path="Notification.Api/Notification.Api.csproj" />
   <Project Path="Support.Contracts/Support.Contracts.csproj" />
 </Solution>
